@@ -1,0 +1,27 @@
+[project]
+name = "brelinje"
+version = "0.1.0"
+description = "Map glacier change from Sentinel-2 and suggest (never apply) OpenStreetMap outline updates"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pystac-client",
+    "odc-stac",
+    "rioxarray",
+    "xarray",
+    "numpy",
+    "geopandas",
+    "shapely",
+    "rasterio",
+    "requests",
+    "matplotlib",
+    "pyyaml",
+    "scipy",
+]
+
+[project.scripts]
+brelinje = "brelinje.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

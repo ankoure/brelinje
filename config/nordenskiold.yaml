@@ -1,0 +1,40 @@
+# brelinje config: Nordenskiöldbreen, Svalbard
+name: nordenskiold
+glacier_name: Nordenskiöldbreen
+
+# WGS84 lon/lat: [west, south, east, north]
+bbox: [16.70, 78.55, 18.00, 78.78]
+
+# Working grid
+crs: "EPSG:32633"
+resolution: 10
+
+stac:
+  url: "https://earth-search.aws.element84.com/v1"
+  collection: "sentinel-2-l2a"
+  # spec band name -> Earth Search asset key
+  assets:
+    B02: blue
+    B03: green
+    B04: red
+    B08: nir
+    B11: swir16
+    SCL: scl
+
+# Date windows (MM-DD, inclusive). Years are tried in order; the first year
+# with a usable scene wins.
+windows:
+  early:
+    years: [2016, 2017, 2018]
+    start: "08-20"
+    end: "09-15"
+  recent:
+    years: [2026, 2025]
+    start: "08-20"
+    end: "09-15"
+
+scene_selection:
+  scl_cloud_classes: [3, 8, 9, 10]   # cloud shadow, cloud medium, cloud high, thin cirrus
+  max_bbox_cloud_pct: 20             # above this, a scene is not usable
+  min_bbox_coverage_pct: 99          # scene must actually cover the bbox
+  cloud_bin_pct: 1                   # scenes within the same bin are ranked by solar-noon distance
