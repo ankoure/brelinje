@@ -1,0 +1,97 @@
+{
+  "glacier": "Nordenskiöldbreen",
+  "generated": "2026-12-12T23:50:08+00:00",
+  "method": "ndsi>0.4, ndwi mask",
+  "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
+  "scenes": {
+    "2018-07-30": {
+      "window": "early",
+      "image_id": "S2A_33XWH_20180730_0_L2A"
+    },
+    "2026-08-20": {
+      "window": "recent",
+      "image_id": "S2C_33XWH_20260820_2_L2A"
+    }
+  },
+  "ice_area_km2": {
+    "2018-07-30": 201.14,
+    "2026-08-20": 206.57
+  },
+  "nodata_in_zone_km2": {
+    "2018-07-30": 7.45,
+    "2026-08-20": 0.01
+  },
+  "area_change_km2": 5.43,
+  "area_change_note": "Area is all snow and ice inside the clip zone, so it moves with seasonal snow patches and cloud masking as well as with the glacier. Front retreat is the more reliable change measure.",
+  "reference": {
+    "source": "RGI 7.0 (Norwegian Polar Institute inventory), RGI2000-v7.0-G-07-00475",
+    "area_km2": 206.16,
+    "recent_vs_reference_pct": 0.2,
+    "early_vs_reference_pct": -2.44
+  },
+  "front_retreat_m": {
+    "from": "2018-07-30",
+    "to": "2026-08-20",
+    "years": 8.06,
+    "mean_of_flowlines": 181.0,
+    "median_of_flowlines": 73.4,
+    "n_flowlines": 13,
+    "centerline": 0.0,
+    "range": [
+      -57.7,
+      753.7
+    ],
+    "per_flowline": {
+      "-1250": 250.0,
+      "-1000": 258.9,
+      "-750": 190.5,
+      "-500": 753.7,
+      "-250": 667.3,
+      "+0": 0.0,
+      "+250": -6.2,
+      "+500": 0.0,
+      "+750": 211.0,
+      "+1000": 73.4,
+      "+1250": -57.7,
+      "+1500": 17.8,
+      "+1750": -6.2
+    },
+    "mean_rate_m_per_year": 22.5,
+    "sign": "positive = front moved up-glacier (retreat)"
+  },
+  "osm_vs_recent": {
+    "osm_features": [
+      {
+        "osm_id": "way/427652843",
+        "osm_last_edit": "2026-08-30T16:39:18Z",
+        "name": "Nordenskiöldbreen"
+      },
+      {
+        "osm_id": "way/490134176",
+        "osm_last_edit": "2017-04-28T14:39:49Z",
+        "name": NaN
+      }
+    ],
+    "osm_area_in_zone_km2": 84.19,
+    "recent_ice_area_km2": 206.57,
+    "area_difference_km2": 122.38,
+    "suggested_retreat": {
+      "count": 29,
+      "area_km2": 2.444
+    },
+    "suggested_advance": {
+      "count": 23,
+      "area_km2": 124.813
+    },
+    "front_osm_to_recent_m": {
+      "mean_of_flowlines": -117.0,
+      "median_of_flowlines": -178.5,
+      "centerline": -152.4,
+      "range": [
+        -380.8,
+        291.8
+      ],
+      "sign": "positive = recent front is up-glacier of the OSM front"
+    }
+  }
+}

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>/*__MAPLIBRE_CSS__*/</style>
+<style>
+:root {
+  /* One dark working surface beside a satellite image; colour is reserved for map layers. */
+  --panel: #10181d;
+  --panel-line: #24323a;
+  --text: #e6eef2;
+  --muted: #8fa3ad;
+  --osm: #ff9d2e;
+  --early: #ffe14d;
+  --recent: #35e0f0;
+  --retreat: #ff4d4d;
+  --advance: #4d8dff;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #0b1114; color: var(--text); font: 14px/1.45 var(--font); }
+#app { display: flex; height: 100%; }
+#panel { width: 320px; flex: none; background: var(--panel); border-right: 1px solid var(--panel-line);
+  padding: 18px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+#map { flex: 1; min-width: 0; }
+h1 { font-size: 18px; margin: 0; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+p { margin: 0; }
+.sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.notice { border: 1px solid rgba(255, 157, 46, .45); background: rgba(255, 157, 46, .08); padding: 8px 10px; font-size: 13px; border-radius: 4px; }
+.dates { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--panel-line); border-radius: 6px; overflow: hidden; }
+.dates button { background: transparent; color: var(--muted); border: 0; padding: 9px 6px; font: inherit; cursor: pointer; font-variant-numeric: tabular-nums; }
+.dates button[aria-pressed="true"] { background: #1f2d35; color: var(--text); font-weight: 600; }
+.dates button:focus-visible, label:focus-within { outline: 2px solid var(--recent); outline-offset: -2px; }
+.layers { display: flex; flex-direction: column; gap: 6px; }
+.layers label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; }
+.sw { width: 22px; height: 0; border-top: 3px solid; flex: none; }
+.sw.fill { height: 12px; border: 0; opacity: .75; border-radius: 2px; }
+.sw.dash { border-top-style: dashed; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td { padding: 4px 0; border-bottom: 1px solid var(--panel-line); vertical-align: top; }
+td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
+.small { font-size: 12px; color: var(--muted); }
+.small a { color: var(--muted); }
+.maplibregl-popup-content { background: var(--panel); color: var(--text); font: 13px/1.4 var(--font); border: 1px solid var(--panel-line); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--panel); }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--panel); }
+.maplibregl-popup-close-button { color: var(--text); }
+.pop b { display: block; margin-bottom: 4px; }
+.pop a { color: var(--recent); }
+@media (max-width: 700px) {
+  #app { flex-direction: column-reverse; }
+  #panel { width: auto; max-height: 45%; border-right: 0; border-top: 1px solid var(--panel-line); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <div>
+      <h1 id="title"></h1>
+      <p class="sub">Glacier outline from Sentinel-2 compared with OpenStreetMap</p>
+    </div>
+    <p class="notice">These are suggestions for a person to review. brelinje never edits OpenStreetMap.</p>
+    <div>
+      <h2>Image date</h2>
+      <div class="dates" role="group" aria-label="Image date">
+        <button id="btn-early" type="button" aria-pressed="false"></button>
+        <button id="btn-recent" type="button" aria-pressed="true"></button>
+      </div>
+    </div>
+    <div>
+      <h2>Layers</h2>
+      <div class="layers">
+        <label><input type="checkbox" id="l-image" checked><span>Satellite image</span></label>
+        <label><input type="checkbox" id="l-osm" checked><span class="sw" style="border-color:var(--osm)"></span><span>OSM glacier outline</span></label>
+        <label><input type="checkbox" id="l-early" checked><span class="sw dash" style="border-color:var(--early)"></span><span id="t-early"></span></label>
+        <label><input type="checkbox" id="l-recent" checked><span class="sw" style="border-color:var(--recent)"></span><span id="t-recent"></span></label>
+        <label><input type="checkbox" id="l-retreat" checked><span class="sw fill" style="background:var(--retreat)"></span><span>Suggested: retreat (in OSM, no ice now)</span></label>
+        <label><input type="checkbox" id="l-advance" checked><span class="sw fill" style="background:var(--advance)"></span><span>Suggested: advance (ice now, not in OSM)</span></label>
+        <label><input type="checkbox" id="l-flow"><span class="sw" style="border-color:#fff;border-top-width:1px"></span><span>Flowlines used for front position</span></label>
+      </div>
+    </div>
+    <div>
+      <h2>Summary</h2>
+      <table id="summary"></table>
+    </div>
+    <p class="small" id="credits"></p>
+  </aside>
+  <div id="map"></div>
+</div>
+<script>/*__MAPLIBRE_JS__*/</script>
+<script>
+const D = /*__DATA__*/null;
+const S = D.summary;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+$("title").textContent = D.glacier;
+$("btn-early").textContent = D.images.early.date;
+$("btn-recent").textContent = D.images.recent.date;
+$("t-early").textContent = "Ice outline " + D.images.early.date;
+$("t-recent").textContent = "Ice outline " + D.images.recent.date;
+
+const f = S.front_retreat_m, o = S.osm_vs_recent;
+const osmGap = o.front_osm_to_recent_m.mean_of_flowlines;
+const rows = [
+  ["Ice area " + D.images.early.date, S.ice_area_km2[D.images.early.date].toFixed(1) + " km²"],
+  ["Ice area " + D.images.recent.date, S.ice_area_km2[D.images.recent.date].toFixed(1) + " km²"],
+  ["Front retreat between the two dates (mean)", Math.round(f.mean_of_flowlines) + " m"],
+  ["Retreat rate", f.mean_rate_m_per_year + " m/yr"],
+  [osmGap >= 0 ? "Recent front is up-glacier of OSM front by" : "Recent front is seaward of OSM front by", Math.abs(Math.round(osmGap)) + " m"],
+  ["Suggested retreat areas", o.suggested_retreat.count + " (" + o.suggested_retreat.area_km2.toFixed(2) + " km²)"],
+  ["Suggested advance areas", o.suggested_advance.count + " (" + o.suggested_advance.area_km2.toFixed(2) + " km²)"],
+];
+$("summary").innerHTML = rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("");
+const years = [...new Set([D.images.early.date.slice(0, 4), D.images.recent.date.slice(0, 4)])].join(", ");
+$("credits").innerHTML =
+  `Contains modified Copernicus Sentinel data ${years}. ` +
+  `Glacier outlines © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). ` +
+  `Method: ${esc(S.method)}. Front positions are the mean of ${Object.keys(f.per_flowline).length} flowlines.`;
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1114" } }] },
+  bounds: [[D.bbox[0], D.bbox[1]], [D.bbox[2], D.bbox[3]]],
+  fitBoundsOptions: { padding: 20 },
+  attributionControl: false,
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
+
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let current = "recent";
+
+map.on("load", () => {
+  for (const w of ["early", "recent"]) {
+    map.addSource("img-" + w, { type: "image", url: D.images[w].url, coordinates: D.images[w].coordinates });
+    map.addLayer({ id: "img-" + w, type: "raster", source: "img-" + w,
+      paint: { "raster-fade-duration": 0 }, layout: { visibility: w === current ? "visible" : "none" } });
+  }
+  for (const k of ["osm", "early", "recent", "changes", "flowlines"]) map.addSource(k, { type: "geojson", data: D[k] });
+  for (const [id, color] of [["retreat", css("--retreat")], ["advance", css("--advance")]]) {
+    map.addLayer({ id, type: "fill", source: "changes", filter: ["==", ["get", "change_type"], id],
+      paint: { "fill-color": color, "fill-opacity": 0.5, "fill-outline-color": color } });
+  }
+  map.addLayer({ id: "osm", type: "line", source: "osm", paint: { "line-color": css("--osm"), "line-width": 2 } });
+  map.addLayer({ id: "early", type: "line", source: "early", paint: { "line-color": css("--early"), "line-width": 1.6, "line-dasharray": [3, 2] } });
+  map.addLayer({ id: "recent", type: "line", source: "recent", paint: { "line-color": css("--recent"), "line-width": 1.6 } });
+  map.addLayer({ id: "flow", type: "line", source: "flowlines", layout: { visibility: "none" }, paint: { "line-color": "#fff", "line-width": 1 } });
+
+  // Open on the calving front, where the suggested changes matter most.
+  const c = D.flowlines.features.find((x) => x.properties.offset_m === 0).geometry.coordinates;
+  map.jumpTo({ center: c[c.length - 2], zoom: 10.8 });
+
+  for (const id of ["retreat", "advance"]) {
+    map.on("click", id, (e) => {
+      const p = e.features[0].properties;
+      const osmUrl = "https://www.openstreetmap.org/" + p.osm_id;
+      new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML(
+        `<div class="pop"><b>Suggested ${esc(p.change_type)}</b>` +
+        `${(p.area_m2 / 1e6).toFixed(3)} km² (${Math.round(p.area_m2).toLocaleString()} m²)<br>` +
+        `OSM feature: <a href="${esc(osmUrl)}" target="_blank" rel="noopener">${esc(p.osm_id)}</a><br>` +
+        `OSM last edited: ${esc((p.osm_last_edit || "unknown").slice(0, 10))}<br>` +
+        `Image: ${esc(p.image_id)} (${esc(p.image_date)})<br>Method: ${esc(p.method)}</div>`).addTo(map);
+    });
+    map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
+  }
+  bind();
+});
+
+function show(layer, on) { map.setLayoutProperty(layer, "visibility", on ? "visible" : "none"); }
+function refreshImage() {
+  const on = $("l-image").checked;
+  show("img-early", on && current === "early");
+  show("img-recent", on && current === "recent");
+  $("btn-early").setAttribute("aria-pressed", current === "early");
+  $("btn-recent").setAttribute("aria-pressed", current === "recent");
+}
+function bind() {
+  $("btn-early").onclick = () => { current = "early"; refreshImage(); };
+  $("btn-recent").onclick = () => { current = "recent"; refreshImage(); };
+  $("l-image").onchange = refreshImage;
+  for (const [box, layer] of [["l-osm", "osm"], ["l-early", "early"], ["l-recent", "recent"], ["l-retreat", "retreat"], ["l-advance", "advance"], ["l-flow", "flow"]])
+    $(box).onchange = (e) => show(layer, e.target.checked);
+}
+</script>
+</body>
+</html>

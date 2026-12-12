@@ -3,7 +3,8 @@ name: nordenskiold
 glacier_name: Nordenskiöldbreen
 
 # WGS84 lon/lat: [west, south, east, north]
-bbox: [16.70, 78.55, 18.00, 78.78]
+# Covers the whole RGI 7.0 outline of the glacier plus the 2 km clip buffer.
+bbox: [16.75, 78.57, 17.75, 78.85]
 
 # Working grid
 crs: "EPSG:32633"
@@ -26,7 +27,9 @@ stac:
 windows:
   early:
     years: [2016, 2017, 2018]
-    start: "08-20"
+    # Starts earlier than late August: in 2018 every clear scene from late
+    # Aug to mid Sep has fresh snow on the terrain around the glacier.
+    start: "07-20"
     end: "09-15"
   recent:
     years: [2026, 2025]
@@ -38,3 +41,68 @@ scene_selection:
   max_bbox_cloud_pct: 20             # above this, a scene is not usable
   min_bbox_coverage_pct: 99          # scene must actually cover the bbox
   cloud_bin_pct: 1                   # scenes within the same bin are ranked by solar-noon distance
+  # Scenes confirmed by eye from the quicklooks; these override the ranking.
+  # SCL misses cloud shadow and fresh snow: 2018-07-30 is the only clear 2018
+  # scene with snow-free terrain. Remove to fall back to automatic ranking.
+  pinned:
+    early: S2A_33XWH_20180730_0_L2A
+    recent: S2C_33XWH_20260820_2_L2A
+
+# Reference outline: used to clip to the target glacier and to check the
+# result. It is never an input to the ice classification itself.
+reference:
+  # RGI 7.0 served by the GLIMS GeoServer (one bbox-limited WFS request).
+  # For Svalbard, RGI 7.0 is the Norwegian Polar Institute inventory
+  # (König et al. / Nuth et al. 2013), outlines dated 2001-2010.
+  wfs_url: "https://www.glims.org/geoserver/GLIMS/ows"
+  layer: "GLIMS:RGI2000-v7.0-G-07_svalbard_jan_mayen_epsg3857"
+  rgi_id: "RGI2000-v7.0-G-07-00475"
+  buffer_m: 2000              # clip zone = target outline buffered by this ...
+  exclude_neighbours: true    # ... minus the other inventory glaciers (ice divides)
+  max_area_diff_pct: 15       # stop-and-ask limit for recent ice vs reference
+
+classify:
+  ndsi_threshold: 0.4         # ice/snow where NDSI > this
+  # Water where NDWI > this (masked out of ice). The usual 0.2 start value
+  # removes bare, crevassed glacier ice here (NDWI up to ~0.45); fjord water
+  # is ~0.65-1.0, so 0.5 separates them.
+  ndwi_water_threshold: 0.5
+  # Also treated as water: green (B03) reflectance below this. Catches the
+  # turbid meltwater plume at the front (green ~0.12; glacier ice >= 0.25).
+  # Deeply shadowed ice can fall below it too. null = off.
+  min_green_reflectance: 0.18
+  scl_nodata_classes: [3, 8, 9, 10]
+  # SCL cloud pixels with NDSI above this are treated as valid: SCL labels
+  # bright snow as cloud, but real cloud is bright in SWIR (low NDSI).
+  # null = trust SCL fully.
+  scl_cloud_max_ndsi: 0.8
+  opening_px: 3               # square structuring element for morphological opening
+  min_polygon_km2: 0.01
+  max_hole_km2: 0.01          # holes in the ice smaller than this are filled
+  simplify_m: 10
+  method_label: "ndsi>0.4, ndwi mask"   # written to each suggested change
+
+# OpenStreetMap is read-only here: one Overpass query, cached in data/.
+osm:
+  overpass_url: "https://overpass-api.de/api/interpreter"
+  timeout_s: 180
+
+compare:
+  min_diff_km2: 0.005         # difference polygons smaller than this are noise
+  # Differences are "opened" by this distance first, which removes slivers
+  # narrower than twice this (boundary jitter between 10 m pixels and OSM lines).
+  sliver_open_m: 10
+
+# Front position is measured along this hand-drawn flowline (lon/lat),
+# ordered from up-glacier to out in the fjord.
+front:
+  centerline:
+    - [17.17388, 78.71007]
+    - [17.09954, 78.67923]
+    - [17.02844, 78.66448]
+    - [16.84566, 78.66209]
+  # Parallel copies of the line (metres, sideways) to average out the
+  # irregular shape of a calving front. 0 is the centerline itself.
+  # These 13 lines span the calving front at 250 m spacing.
+  offsets_m: [-1250, -1000, -750, -500, -250, 0, 250, 500, 750, 1000, 1250, 1500, 1750]
+  gap_tolerance_m: 60         # bridge gaps this short (crevasses, moraine bands)

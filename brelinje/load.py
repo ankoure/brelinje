@@ -83,9 +83,12 @@ def load_bands(
     B11 is resampled bilinearly, SCL with nearest neighbour.
     """
     _configure_rio()
-    cache_dir = cfg.data_dir / item.id
-    cache_dir.mkdir(parents=True, exist_ok=True)
     gbox = geobox(cfg)
+    # Cache is per grid, so changing the bbox never mixes old and new rasters.
+    b = gbox.boundingbox
+    grid_tag = f"{b.left:.0f}_{b.bottom:.0f}_{b.right:.0f}_{b.top:.0f}_{cfg['resolution']}"
+    cache_dir = cfg.data_dir / item.id / grid_tag
+    cache_dir.mkdir(parents=True, exist_ok=True)
     out: dict[str, xr.DataArray] = {}
 
     for band in bands:

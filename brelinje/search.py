@@ -72,6 +72,8 @@ def _scl_stats(item: pystac.Item, cfg: Config) -> dict:
 def _evaluate(items: list[pystac.Item], cfg: Config) -> list[dict]:
     cache_path = cfg.data_dir / "scl_stats.json"
     cache = read_json(cache_path) if cache_path.exists() else {}
+    if cache.get("_bbox") != list(cfg.bbox):  # stats are only valid for one bbox
+        cache = {"_bbox": list(cfg.bbox)}
     todo = [it for it in items if it.id not in cache]
     if todo:
         with ThreadPoolExecutor(max_workers=8) as pool:
@@ -130,6 +132,10 @@ def find_scenes(cfg: Config) -> dict:
             usable = sorted(
                 (r for r in rows if r["usable"]), key=lambda r: _rank_key(r, cfg)
             )
+            pinned = cfg["scene_selection"].get("pinned", {}).get(window)
+            if pinned:
+                # A person looked at the quicklooks and overrode the ranking.
+                usable = [r for r in rows if r["id"] == pinned]
             if usable:
                 best = usable[0]
                 best["chosen"] = True

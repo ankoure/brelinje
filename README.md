@@ -1,1 +1,156 @@
 # brelinje
+
+brelinje maps how one glacier has changed using Sentinel-2 imagery, compares
+the result with the glacier outline in OpenStreetMap, and writes out
+*suggested* changes for a person to review. This prototype covers
+Nordenskiöldbreen, a tidewater glacier in Billefjorden, Svalbard.
+
+**brelinje only suggests changes. It never edits OpenStreetMap.** There is no
+code in it that talks to the OSM editing API: no changesets, no uploads. It
+reads OSM once through Overpass and writes files. Anyone who wants to use
+output like this at scale should discuss it with the Norwegian OSM community
+first, and follow OSM's import and automated-edit guidelines.
+
+## Run it
+
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync
+uv run brelinje run config/nordenskiold.yaml
+```
+
+That runs every stage. Each stage can also be rerun on its own:
+
+| Command | What it does |
+|---|---|
+| `brelinje search <config>` | Finds and ranks scenes, writes `out/scene_candidates.csv` and quicklooks |
+| `brelinje classify <config>` | Maps ice for both dates, writes outlines and overlay PNGs |
+| `brelinje osm <config>` | One Overpass query for glaciers and coastline, cached in `data/` |
+| `brelinje compare <config>` | Differences against OSM, front position along flowlines |
+| `brelinje export <config>` | `suggested_changes.geojson`, `summary.json`, `map/index.html` |
+
+A full run takes a few minutes and reads tens of megabytes: only the bbox
+window of each band is read from the cloud-optimised GeoTIFFs, never a whole
+scene. Rasters and the Overpass and inventory responses are cached in `data/`
+(gitignored); delete it to start from scratch. The bbox, date windows,
+thresholds and flowline all live in `config/nordenskiold.yaml`.
+
+Outputs in `out/`:
+
+- `suggested_changes.geojson`: one feature per difference polygon (WGS84),
+  with `change_type`, `area_m2`, `image_id`, `image_date`, `osm_id`,
+  `osm_last_edit` and `method`
+- `summary.json`: areas per date, front retreat, OSM-vs-recent difference
+- `map/index.html`: a single self-contained page (MapLibre and the imagery are
+  inlined; no API keys, no network needed) with a toggle between the two dates
+- `quicklook_*.png`, `overlay_*.png`, `compare_front.png`, `ice_outlines.geojson`,
+  `scene_candidates.csv` for checking the intermediate steps
+
+## Method
+
+1. **Scenes.** Search Element 84's Earth Search STAC API
+   (`sentinel-2-l2a`) for an early and a recent summer window. Rank scenes by
+   cloud cover *inside the bbox*, counted from the scene classification band
+   (SCL classes 3, 8, 9, 10), then by closeness to solar noon. A person
+   confirms the choice from the quicklooks; confirmed scenes are pinned in the
+   config.
+2. **Ice.** On a 10 m UTM 33N grid: NDSI = (B03 − B11) / (B03 + B11), with ice
+   where NDSI > 0.4. Water is masked with NDWI = (B03 − B08) / (B03 + B08)
+   above 0.5, plus a brightness floor (B03 < 0.18) for sediment-laden
+   meltwater. SCL cloud and shadow pixels become "no data", not "no ice",
+   except where NDSI is above 0.8: SCL often labels bright snow as cloud. Then
+   a 3×3 opening, removal of patches under 0.01 km², filling of small holes,
+   polygonising and a 10 m simplification.
+3. **Clip.** Keep ice inside the reference outline buffered by 2 km, minus
+   neighbouring inventory glaciers, so the buffer captures advance and retreat
+   without pulling in the glacier next door. The reference is RGI 7.0, which
+   for Svalbard is the Norwegian Polar Institute inventory. It is used for
+   clipping and checking, never as input to the classification.
+4. **Compare.** `retreat` is area inside an OSM `natural=glacier` polygon that
+   is not ice now (no-data excluded). `advance` is ice now that is outside
+   every OSM glacier polygon. Slivers narrower than 20 m and polygons under
+   0.005 km² are dropped.
+5. **Front.** The front position is where continuous ice ends along a
+   hand-drawn flowline. Because a calving front is irregular, the same
+   measurement is taken on 13 parallel lines 250 m apart and reported as
+   mean, median and range.
+
+The two starting thresholds from the original plan were changed after looking
+at the data: NDWI > 0.2 removed bare, crevassed glacier ice (which reaches
+about 0.45 here), and trusting SCL fully punched 10 km² of false cloud holes
+into the upper glacier.
+
+## Results for Nordenskiöldbreen
+
+| | 2018-07-30 | 2026-08-20 |
+|---|---|---|
+| Scene | `S2A_33XWH_20180730_0_L2A` | `S2C_33XWH_20260820_2_L2A` |
+| Cloud in bbox (SCL) | 2.5% | 3.6% |
+| Ice area in clip zone | 201.1 km² | 206.6 km² |
+| Difference from reference (206.2 km², dated 2007) | −2.4% | +0.2% |
+
+- **Front retreat, 2018 to 2026:** 181 m as the mean of 13 flowlines, about
+  22 m per year. The retreat is uneven. The northern third of the front moved
+  back 190 to 750 m, where the ice pulled away from the skerries. The centre
+  and south changed by between −58 m (a small advance) and 211 m, and by
+  less than 20 m on five of those eight lines. The median of all 13 is 73 m.
+- **Published comparison:** Rachlewicz, Szczuciński and Ewertowski (2007)
+  report a mean linear retreat of 35 m per year for Nordenskiöldbreen since
+  the Little Ice Age, the fastest of the Billefjorden glaciers
+  ([Polish Polar Research 28(3), 159–186](https://openpolar.no/Record/ftciteseerx:oai:CiteSeerX.psu:10.1.1.595.4059)).
+  Kavan et al. (2023) report that the retreat has slowed since the 1990s as
+  the glacier becomes land-terminating
+  ([Journal of Glaciology](https://cambridge.org/core/services/aop-cambridge-core/content/view/S0022143023000928)).
+  The 22 m per year here is the same order of magnitude and on the slower side.
+- **Ice area did not shrink between the two dates** in these numbers. The
+  area counts all snow and ice in the clip zone, and the August 2026 scene has
+  more late snow patches on the surrounding slopes than the July 2018 scene.
+  Front position is the reliable change measure here; the area is not.
+- **OSM comparison:** two OSM polygons fall in the clip zone:
+  `way/427652843` (Nordenskiöldbreen, 67 km², last edited 2026-08-30) and
+  the unnamed `way/490134176` (18 km², last edited 2017-04-28). Together they
+  cover 84 km², against 207 km² of classified ice.
+  - 23 `advance` suggestions, 124.8 km². One polygon of 114 km² is the upper
+    glacier, which OSM does not map as glacier at all. That is a gap in OSM
+    coverage, not an advance of the ice. Most of the rest is ice just seaward
+    of the OSM front.
+  - 29 `retreat` suggestions, 2.4 km², mainly along the northern margin, the
+    moraine bands on the southern side and one bay in the front.
+  - The classified front lies on average 117 m *seaward* of the OSM front.
+    The OSM line was edited ten days after the image and is drawn as a few
+    straight segments, so it cuts behind the actual ice edge.
+
+## Known limits
+
+- **Debris-covered ice** looks like rock to NDSI. The medial and lateral
+  moraine bands on the southern side are classified as not ice, which
+  accounts for most of the 2.4 km² of suggested retreat away from the front.
+- **Shadows.** Deeply shadowed ice can fall below the brightness floor and
+  drop out; the sun is only 20 to 30° above the horizon at this latitude.
+- **Seasonal snow** is indistinguishable from glacier ice with these indices.
+  Snow patches touching the glacier are counted as ice, and a scene after
+  fresh snowfall is unusable (every clear scene from late August to mid
+  September 2018 was, which is why the early scene is from July).
+- **Resolution.** B03 and B08 are 10 m; B11 and SCL are 20 m and resampled.
+  Outline positions are good to a pixel or two at best, so front changes
+  under about 20 m are noise.
+- **SCL is unreliable over snow and ice.** It labels snow as cloud and misses
+  cloud shadow, so scene choice needs a person to look at the quicklook.
+- **Calving fronts move seasonally** and with individual calving events. Two
+  dates give two snapshots, not a trend.
+- **Early date.** Earth Search has no `sentinel-2-l2a` scenes for this area
+  in 2016 or 2017, so the baseline is 2018.
+- **One flowline set, drawn by hand.** A different line gives a different
+  number; the per-line values are in `summary.json`.
+
+## Data and licences
+
+- Copernicus Sentinel data is free and open. Outputs contain modified
+  Copernicus Sentinel data (2018, 2026). The OSM wiki page on using it is
+  [Sentinel-2](https://wiki.openstreetmap.org/wiki/Sentinel-2); it recommends
+  `source=Sentinel-2` on changesets that a person makes from this imagery.
+- OpenStreetMap data © OpenStreetMap contributors, ODbL.
+- Reference outlines: RGI 7.0 (RGI Consortium, 2023), served by the GLIMS
+  GeoServer; the Svalbard outlines come from the Norwegian Polar Institute
+  inventory.
