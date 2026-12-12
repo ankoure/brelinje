@@ -7,7 +7,7 @@ Nordenskiöldbreen, a tidewater glacier in Billefjorden, Svalbard.
 
 **brelinje only suggests changes. It never edits OpenStreetMap.** There is no
 code in it that talks to the OSM editing API: no changesets, no uploads. It
-reads OSM once through Overpass and writes files. Anyone who wants to use
+reads OSM once (from a Geofabrik extract or through Overpass) and writes files. Anyone who wants to use
 output like this at scale should discuss it with the Norwegian OSM community
 first, and follow OSM's import and automated-edit guidelines.
 
@@ -26,14 +26,17 @@ That runs every stage. Each stage can also be rerun on its own:
 |---|---|
 | `brelinje search <config>` | Finds and ranks scenes, writes `out/scene_candidates.csv` and quicklooks |
 | `brelinje classify <config>` | Maps ice for both dates, writes outlines and overlay PNGs |
-| `brelinje osm <config>` | One Overpass query for glaciers and coastline, cached in `data/` |
+| `brelinje osm <config>` | Reads OSM glaciers and coastline (Geofabrik extract or Overpass), cached in `data/` |
 | `brelinje compare <config>` | Differences against OSM, front position along flowlines |
 | `brelinje export <config>` | `suggested_changes.geojson`, `summary.json`, `map/index.html` |
 
 A full run takes a few minutes and reads tens of megabytes: only the bbox
 window of each band is read from the cloud-optimised GeoTIFFs, never a whole
 scene. Rasters and the Overpass and inventory responses are cached in `data/`
-(gitignored); delete it to start from scratch. The bbox, date windows,
+(gitignored); delete it to start from scratch. OSM data comes from the
+Geofabrik Svalbard extract by default (a 3 MB `.osm.pbf`, updated daily);
+set `osm.source: overpass` in the config to use one live Overpass query
+instead. The bbox, date windows,
 thresholds and flowline all live in `config/nordenskiold.yaml`.
 
 Outputs in `out/`:

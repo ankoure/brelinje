@@ -82,10 +82,15 @@ classify:
   simplify_m: 10
   method_label: "ndsi>0.4, ndwi mask"   # written to each suggested change
 
-# OpenStreetMap is read-only here: one Overpass query, cached in data/.
+# OpenStreetMap is read-only here. Two interchangeable sources, both cached
+# in data/:
+#   geofabrik - the regional extract as one small .osm.pbf (updated daily)
+#   overpass  - one Overpass query for the bbox (live data, server can be busy)
 osm:
+  source: geofabrik
   overpass_url: "https://overpass-api.de/api/interpreter"
   timeout_s: 180
+  pbf_url: "https://download.geofabrik.de/europe/norway/svalbard-janmayen/svalbard-janmayen-latest.osm.pbf"
 
 compare:
   min_diff_km2: 0.005         # difference polygons smaller than this are noise

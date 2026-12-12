@@ -1,14 +1,17 @@
-"""Step 3a: read OSM glaciers and coastline through Overpass. READ ONLY.
+"""Step 3a: read OSM glaciers and coastline. READ ONLY.
 
 There is deliberately nothing in this module (or anywhere in brelinje) that
-talks to the OSM editing API. One Overpass query per bbox, cached on disk.
+talks to the OSM editing API. The data comes either from one Overpass query
+for the bbox or from a Geofabrik regional extract (.osm.pbf); both are
+downloaded once and cached on disk.
 """
 
 from __future__ import annotations
 
 import geopandas as gpd
 import requests
-from shapely.geometry import LineString, Polygon
+import shapely
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import polygonize, unary_union
 
 from .config import Config, read_json, write_json
@@ -105,14 +108,85 @@ def parse(raw: dict, cfg: Config) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     return g.to_crs(cfg["crs"]), c.to_crs(cfg["crs"])
 
 
+COLS = ["osm_id", "osm_last_edit", "osm_version", "name", "geometry"]
+
+
+def fetch_pbf(cfg: Config):
+    """The regional extract; downloaded once and then reused from data/."""
+    path = cfg.data_dir / "osm_extract.osm.pbf"
+    if path.exists():
+        print(f"[osm] using cached extract {path}")
+        return path
+    resp = requests.get(cfg["osm"]["pbf_url"], headers={"User-Agent": USER_AGENT}, timeout=300)
+    resp.raise_for_status()
+    path.write_bytes(resp.content)
+    # "latest" redirects to a dated file; keep which one we got.
+    write_json(
+        cfg.data_dir / "osm_extract.json",
+        {"url": resp.url, "last_modified": resp.headers.get("Last-Modified"), "bytes": len(resp.content)},
+    )
+    print(f"[osm] downloaded {resp.url} ({len(resp.content) / 1e6:.1f} MB) -> {path}")
+    return path
+
+
+def parse_pbf(path, cfg: Config) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """(glacier polygons, coastline lines) touching the bbox, in the working CRS."""
+    import osmium
+
+    wkb = osmium.geom.WKBFactory()
+    bbox = box(*cfg.bbox)
+    glaciers, coast = [], []
+    fp = (
+        osmium.FileProcessor(str(path))
+        .with_locations()
+        .with_areas()
+        .with_filter(osmium.filter.TagFilter(("natural", "glacier"), ("natural", "coastline")))
+    )
+    for obj in fp:
+        natural = obj.tags.get("natural")
+        try:
+            if obj.is_area() and natural == "glacier":
+                geom = shapely.from_wkb(wkb.create_multipolygon(obj))
+                osm_id = f"{'way' if obj.from_way() else 'relation'}/{obj.orig_id()}"
+                target = glaciers
+            elif obj.is_way() and natural == "coastline":
+                geom = shapely.from_wkb(wkb.create_linestring(obj))
+                osm_id = f"way/{obj.id}"
+                target = coast
+            else:
+                continue
+        except RuntimeError as err:  # incomplete or broken geometry in the extract
+            print(f"[osm] skipped {obj.id}: {err}")
+            continue
+        if not geom.intersects(bbox):
+            continue
+        target.append(
+            {
+                "osm_id": osm_id,
+                "osm_last_edit": obj.timestamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "osm_version": obj.version,
+                "name": obj.tags.get("name"),
+                "geometry": geom.buffer(0) if target is glaciers else geom,
+            }
+        )
+    g = gpd.GeoDataFrame(glaciers, columns=COLS, geometry="geometry", crs="EPSG:4326")
+    c = gpd.GeoDataFrame(coast, columns=COLS, geometry="geometry", crs="EPSG:4326")
+    return g.to_crs(cfg["crs"]), c.to_crs(cfg["crs"])
+
+
 def load_osm(cfg: Config) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
-    return parse(fetch(cfg), cfg)
+    source = cfg["osm"].get("source", "geofabrik")
+    if source == "geofabrik":
+        return parse_pbf(fetch_pbf(cfg), cfg)
+    if source == "overpass":
+        return parse(fetch(cfg), cfg)
+    raise SystemExit(f"Unknown osm.source '{source}': use 'overpass' or 'geofabrik'.")
 
 
 def run(cfg: Config):
     glaciers, coast = load_osm(cfg)
     if glaciers.empty:
-        raise SystemExit("Overpass returned no natural=glacier features in the bbox.")
+        raise SystemExit("No natural=glacier features found in the bbox.")
     glaciers.to_file(cfg.data_dir / "osm_glaciers.gpkg", driver="GPKG")
     if not coast.empty:
         coast.to_file(cfg.data_dir / "osm_coastline.gpkg", driver="GPKG")
