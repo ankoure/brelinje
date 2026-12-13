@@ -42,7 +42,7 @@ thresholds and flowline all live in `config/nordenskiold.yaml`.
 Outputs in `out/`:
 
 - `suggested_changes.geojson`: one feature per difference polygon (WGS84),
-  with `change_type` (`retreat`, `advance` or `unmapped`), `area_m2`, `image_id`, `image_date`, `osm_id`,
+  with `change_type` (`retreat`, `no_ice_both_dates`, `advance` or `unmapped`), `area_m2`, `image_id`, `image_date`, `osm_id`,
   `osm_last_edit` and `method`
 - `summary.json`: areas per date, front retreat, OSM-vs-recent difference
 - `map/index.html`: a single self-contained page (MapLibre and the imagery are
@@ -70,13 +70,19 @@ Outputs in `out/`:
    without pulling in the glacier next door. The reference is RGI 7.0, which
    for Svalbard is the Norwegian Polar Institute inventory. It is used for
    clipping and checking, never as input to the classification.
-4. **Compare.** `retreat` is area inside an OSM `natural=glacier` polygon that
-   is not ice now (no-data excluded). Ice now that is outside every OSM
-   glacier polygon is split in two. `unmapped` is ice more than 500 m from any
-   OSM glacier polygon, plus the rest of the same ice body within 500 m of
-   it: OSM has no glacier there, so it cannot be a moved margin. `advance` is
-   what remains, the ice just outside an OSM margin. Slivers narrower than
-   20 m and polygons under 0.005 km² are dropped.
+4. **Compare.** Four kinds of difference, all written with a `change_type`:
+   - `retreat`: inside an OSM `natural=glacier` polygon, ice on the early
+     image, not ice now (no-data excluded), and at least 60 m wide.
+   - `no_ice_both_dates`: inside an OSM glacier polygon but not ice on either
+     image. Usually a moraine band or debris-covered ice that NDSI cannot
+     see, rock inside the OSM outline, or ice lost before the early image.
+     This is a flag for a person to judge, not a suggested edit.
+   - `advance`: ice now, just outside an OSM glacier margin.
+   - `unmapped`: ice now, more than 500 m from any OSM glacier polygon, plus
+     the rest of the same ice body within 500 m of it. OSM has no glacier
+     there, so it cannot be a moved margin.
+
+   Slivers narrower than 20 m and polygons under 0.005 km² are dropped.
 5. **Front.** The front position is where continuous ice ends along a
    hand-drawn flowline. Because a calving front is irregular, the same
    measurement is taken on 13 parallel lines 250 m apart and reported as
@@ -123,8 +129,10 @@ into the upper glacier.
     ice.
   - 21 `advance` suggestions, 1.4 km², mostly ice just seaward of the OSM
     front and along the north-western margin.
-  - 29 `retreat` suggestions, 2.4 km², mainly along the northern margin, the
-    moraine bands on the southern side and one bay in the front.
+  - 23 `retreat` suggestions, 0.48 km²: places in the front and along the
+    northern margin where the 2018 image had ice and the 2026 image does not.
+  - 23 `no_ice_both_dates` flags, 1.22 km², almost all of it the medial and
+    lateral moraine bands on the southern side.
   - The classified front lies on average 117 m *seaward* of the OSM front.
     The OSM line was edited ten days after the image and is drawn as a few
     straight segments, so it cuts behind the actual ice edge.
@@ -132,8 +140,12 @@ into the upper glacier.
 ## Known limits
 
 - **Debris-covered ice** looks like rock to NDSI. The medial and lateral
-  moraine bands on the southern side are classified as not ice, which
-  accounts for most of the 2.4 km² of suggested retreat away from the front.
+  moraine bands on the southern side are classified as not ice on both dates.
+  They are reported as `no_ice_both_dates`, not as retreat, but brelinje
+  cannot tell debris-covered ice from bare rock. A few small retreat polygons
+  remain where a band widened between the two dates.
+- **Retreat needs two images.** Ice that disappeared before the early image
+  is not reported as retreat, even if OSM still shows it.
 - **Shadows.** Deeply shadowed ice can fall below the brightness floor and
   drop out; the sun is only 20 to 30° above the horizon at this latitude.
 - **Seasonal snow** is indistinguishable from glacier ice with these indices.

@@ -35,13 +35,22 @@ def nodata_geom(cfg: Config, date: str):
 # ---------------------------------------------------------------- differences
 
 
-def differences(cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone) -> gpd.GeoDataFrame:
+def differences(cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone, early=None) -> gpd.GeoDataFrame:
     """Retreat / advance / unmapped polygons between OSM glaciers and recent ice."""
     c = cfg["compare"]
     osm_union = osm.geometry.union_all()
     retreat = osm_union.intersection(zone).difference(recent)
     if nodata is not None:
         retreat = retreat.difference(nodata)  # cloud is "unknown", not "no ice"
+    # Only call it retreat where the early image shows ice that is gone now.
+    # OSM glacier area that is not ice on either date is usually debris-covered
+    # ice or a moraine band (which NDSI cannot see), rock inside a generously
+    # drawn outline, or ice lost before the early image. A person has to judge.
+    no_ice_both = None
+    if early is not None and c.get("retreat_needs_early_ice", True):
+        no_ice_both = retreat.difference(early)
+        retreat = retreat.intersection(early)
+
     not_in_osm = recent.difference(osm_union)
 
     # Ice outside OSM is only an "advance" if it sits at an OSM glacier margin.
@@ -58,15 +67,24 @@ def differences(cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone) -> gpd
             advance = not_in_osm.difference(unmapped)
 
     rows = []
-    for change_type, geom in (("retreat", retreat), ("advance", advance), ("unmapped", unmapped)):
+    for change_type, geom in (
+        ("retreat", retreat),
+        ("no_ice_both_dates", no_ice_both),
+        ("advance", advance),
+        ("unmapped", unmapped),
+    ):
         if geom is None or geom.is_empty:
             continue
         d = c["sliver_open_m"]
+        if change_type == "retreat" and c.get("retreat_min_width_m"):
+            # A moraine band whose edge shifts by a pixel or two between the
+            # dates gives long thin "retreat" strips; real retreat is wider.
+            d = max(d, c["retreat_min_width_m"] / 2)
         geom = geom.buffer(-d).buffer(d).intersection(geom) if d else geom
         for part in _parts(geom):
             if part.area < c["min_diff_km2"] * 1e6:
                 continue
-            if change_type == "retreat":
+            if change_type in ("retreat", "no_ice_both_dates"):
                 idx = osm.geometry.intersection(part).area.idxmax()
             else:
                 idx = osm.geometry.distance(part).idxmin()
@@ -161,7 +179,7 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
     lines = flowlines(cfg)
     fig, ax = plt.subplots(figsize=(13, 11))
     ax.imshow(rgb, extent=extent)
-    for ct, color in (("retreat", "red"), ("advance", "dodgerblue"), ("unmapped", "mediumorchid")):
+    for ct, color in (("no_ice_both_dates", "peru"), ("retreat", "red"), ("advance", "dodgerblue"), ("unmapped", "mediumorchid")):
         sel = diffs[diffs.change_type == ct]
         if not sel.empty:
             sel.plot(ax=ax, color=color, alpha=0.45)
@@ -185,6 +203,7 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
         plt.Line2D([], [], color="cyan", lw=1.2, label="recent ice"),
         plt.Line2D([], [], color="white", lw=1.2, label="flowlines (front markers as dots)"),
         plt.Rectangle((0, 0), 1, 1, color="red", alpha=0.45, label="suggested: retreat"),
+        plt.Rectangle((0, 0), 1, 1, color="peru", alpha=0.45, label="in OSM, no ice on either date"),
         plt.Rectangle((0, 0), 1, 1, color="dodgerblue", alpha=0.45, label="suggested: advance"),
         plt.Rectangle((0, 0), 1, 1, color="mediumorchid", alpha=0.45, label="suggested: unmapped in OSM"),
     ]
@@ -210,7 +229,7 @@ def run(cfg: Config) -> dict:
     osm = osm[osm.intersects(zone)].reset_index(drop=True)
     nodata = nodata_geom(cfg, recent["image_date"])
 
-    diffs = differences(cfg, recent.geometry, nodata, osm, zone)
+    diffs = differences(cfg, recent.geometry, nodata, osm, zone, early=early.geometry)
     diffs["image_id"] = recent["image_id"]
     diffs["image_date"] = recent["image_date"]
     diffs["method"] = cfg["classify"]["method_label"]
@@ -235,7 +254,7 @@ def run(cfg: Config) -> dict:
                 "count": int(by_type.loc[ct, "count"]) if ct in by_type.index else 0,
                 "area_km2": round(float(by_type.loc[ct, "sum"]) / 1e6, 3) if ct in by_type.index else 0.0,
             }
-            for ct in ("retreat", "advance", "unmapped")
+            for ct in ("retreat", "no_ice_both_dates", "advance", "unmapped")
         },
         "front_retreat_early_to_recent": _retreat(pos, "early", "recent"),
         "front_retreat_osm_to_recent": _retreat(pos, "osm", "recent"),

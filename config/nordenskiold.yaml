@@ -97,6 +97,13 @@ compare:
   # Differences are "opened" by this distance first, which removes slivers
   # narrower than twice this (boundary jitter between 10 m pixels and OSM lines).
   sliver_open_m: 10
+  # true: "retreat" only where the early image had ice that is gone now. OSM
+  # glacier area with no ice on either date (moraine bands, debris-covered
+  # ice, rock, older retreat) becomes "no_ice_both_dates" instead.
+  retreat_needs_early_ice: true
+  # Retreat narrower than this is dropped: B11 is 20 m, so an edge can shift
+  # by a pixel or two between dates without the ice having moved.
+  retreat_min_width_m: 60
   # Ice outside OSM that is further than this from every OSM glacier polygon
   # is labelled "unmapped" (OSM has no glacier there), not "advance". Ice of
   # the same body within this distance of it is unmapped too. null = off.

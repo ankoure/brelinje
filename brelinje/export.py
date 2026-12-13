@@ -106,8 +106,11 @@ def export_summary(cfg: Config) -> dict:
             "suggested_retreat": cmp_["suggested_changes"]["retreat"],
             "suggested_advance": cmp_["suggested_changes"]["advance"],
             "suggested_unmapped": cmp_["suggested_changes"]["unmapped"],
+            "no_ice_both_dates": cmp_["suggested_changes"]["no_ice_both_dates"],
             "change_types": {
-                "retreat": "inside an OSM glacier polygon, not ice now",
+                "retreat": "inside an OSM glacier polygon, ice on the early image, not ice now",
+                "no_ice_both_dates": "inside an OSM glacier polygon, not ice on either image "
+                "(debris-covered ice, moraine, rock or older retreat: needs a person to judge)",
                 "advance": "ice now, just outside an OSM glacier margin",
                 "unmapped": "ice now, where OSM has no glacier polygon nearby",
             },

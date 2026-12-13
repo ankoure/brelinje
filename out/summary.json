@@ -1,6 +1,6 @@
 {
   "glacier": "Nordenskiöldbreen",
-  "generated": "2026-12-13T00:12:06+00:00",
+  "generated": "2026-12-13T00:39:33+00:00",
   "method": "ndsi>0.4, ndwi mask",
   "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
   "scenes": {
@@ -76,8 +76,8 @@
     "recent_ice_area_km2": 206.57,
     "area_difference_km2": 122.38,
     "suggested_retreat": {
-      "count": 29,
-      "area_km2": 2.444
+      "count": 23,
+      "area_km2": 0.478
     },
     "suggested_advance": {
       "count": 21,
@@ -87,8 +87,13 @@
       "count": 16,
       "area_km2": 123.332
     },
+    "no_ice_both_dates": {
+      "count": 23,
+      "area_km2": 1.224
+    },
     "change_types": {
-      "retreat": "inside an OSM glacier polygon, not ice now",
+      "retreat": "inside an OSM glacier polygon, ice on the early image, not ice now",
+      "no_ice_both_dates": "inside an OSM glacier polygon, not ice on either image (debris-covered ice, moraine, rock or older retreat: needs a person to judge)",
       "advance": "ice now, just outside an OSM glacier margin",
       "unmapped": "ice now, where OSM has no glacier polygon nearby"
     },
