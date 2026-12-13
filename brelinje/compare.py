@@ -36,16 +36,31 @@ def nodata_geom(cfg: Config, date: str):
 
 
 def differences(cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone) -> gpd.GeoDataFrame:
-    """Retreat / advance polygons between OSM glaciers and the recent ice."""
+    """Retreat / advance / unmapped polygons between OSM glaciers and recent ice."""
     c = cfg["compare"]
     osm_union = osm.geometry.union_all()
     retreat = osm_union.intersection(zone).difference(recent)
     if nodata is not None:
         retreat = retreat.difference(nodata)  # cloud is "unknown", not "no ice"
-    advance = recent.difference(osm_union)
+    not_in_osm = recent.difference(osm_union)
+
+    # Ice outside OSM is only an "advance" if it sits at an OSM glacier margin.
+    # Ice further than unmapped_distance_m from every OSM glacier cannot be a
+    # moved margin: OSM simply has no glacier there. That ice, and the rest of
+    # the same ice body within that distance of it, is "unmapped".
+    dist = c.get("unmapped_distance_m")
+    unmapped = None
+    advance = not_in_osm
+    if dist:
+        far = not_in_osm.difference(osm_union.buffer(dist))
+        if not far.is_empty:
+            unmapped = not_in_osm.intersection(far.buffer(dist + 1))
+            advance = not_in_osm.difference(unmapped)
 
     rows = []
-    for change_type, geom in (("retreat", retreat), ("advance", advance)):
+    for change_type, geom in (("retreat", retreat), ("advance", advance), ("unmapped", unmapped)):
+        if geom is None or geom.is_empty:
+            continue
         d = c["sliver_open_m"]
         geom = geom.buffer(-d).buffer(d).intersection(geom) if d else geom
         for part in _parts(geom):
@@ -146,7 +161,7 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
     lines = flowlines(cfg)
     fig, ax = plt.subplots(figsize=(13, 11))
     ax.imshow(rgb, extent=extent)
-    for ct, color in (("retreat", "red"), ("advance", "dodgerblue")):
+    for ct, color in (("retreat", "red"), ("advance", "dodgerblue"), ("unmapped", "mediumorchid")):
         sel = diffs[diffs.change_type == ct]
         if not sel.empty:
             sel.plot(ax=ax, color=color, alpha=0.45)
@@ -171,6 +186,7 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
         plt.Line2D([], [], color="white", lw=1.2, label="flowlines (front markers as dots)"),
         plt.Rectangle((0, 0), 1, 1, color="red", alpha=0.45, label="suggested: retreat"),
         plt.Rectangle((0, 0), 1, 1, color="dodgerblue", alpha=0.45, label="suggested: advance"),
+        plt.Rectangle((0, 0), 1, 1, color="mediumorchid", alpha=0.45, label="suggested: unmapped in OSM"),
     ]
     ax.legend(handles=handles, loc="lower left", fontsize=9, facecolor="#333", labelcolor="white")
     ax.set_title(f"{cfg['glacier_name']}: OSM vs classified ice at the front (background {scene['item'].datetime:%Y-%m-%d})")
@@ -219,7 +235,7 @@ def run(cfg: Config) -> dict:
                 "count": int(by_type.loc[ct, "count"]) if ct in by_type.index else 0,
                 "area_km2": round(float(by_type.loc[ct, "sum"]) / 1e6, 3) if ct in by_type.index else 0.0,
             }
-            for ct in ("retreat", "advance")
+            for ct in ("retreat", "advance", "unmapped")
         },
         "front_retreat_early_to_recent": _retreat(pos, "early", "recent"),
         "front_retreat_osm_to_recent": _retreat(pos, "osm", "recent"),

@@ -105,6 +105,12 @@ def export_summary(cfg: Config) -> dict:
             ),
             "suggested_retreat": cmp_["suggested_changes"]["retreat"],
             "suggested_advance": cmp_["suggested_changes"]["advance"],
+            "suggested_unmapped": cmp_["suggested_changes"]["unmapped"],
+            "change_types": {
+                "retreat": "inside an OSM glacier polygon, not ice now",
+                "advance": "ice now, just outside an OSM glacier margin",
+                "unmapped": "ice now, where OSM has no glacier polygon nearby",
+            },
             "front_osm_to_recent_m": {
                 "mean_of_flowlines": cmp_["front_retreat_osm_to_recent"]["mean_m"],
                 "median_of_flowlines": cmp_["front_retreat_osm_to_recent"]["median_m"],

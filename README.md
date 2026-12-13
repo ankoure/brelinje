@@ -42,7 +42,7 @@ thresholds and flowline all live in `config/nordenskiold.yaml`.
 Outputs in `out/`:
 
 - `suggested_changes.geojson`: one feature per difference polygon (WGS84),
-  with `change_type`, `area_m2`, `image_id`, `image_date`, `osm_id`,
+  with `change_type` (`retreat`, `advance` or `unmapped`), `area_m2`, `image_id`, `image_date`, `osm_id`,
   `osm_last_edit` and `method`
 - `summary.json`: areas per date, front retreat, OSM-vs-recent difference
 - `map/index.html`: a single self-contained page (MapLibre and the imagery are
@@ -71,9 +71,12 @@ Outputs in `out/`:
    for Svalbard is the Norwegian Polar Institute inventory. It is used for
    clipping and checking, never as input to the classification.
 4. **Compare.** `retreat` is area inside an OSM `natural=glacier` polygon that
-   is not ice now (no-data excluded). `advance` is ice now that is outside
-   every OSM glacier polygon. Slivers narrower than 20 m and polygons under
-   0.005 km² are dropped.
+   is not ice now (no-data excluded). Ice now that is outside every OSM
+   glacier polygon is split in two. `unmapped` is ice more than 500 m from any
+   OSM glacier polygon, plus the rest of the same ice body within 500 m of
+   it: OSM has no glacier there, so it cannot be a moved margin. `advance` is
+   what remains, the ice just outside an OSM margin. Slivers narrower than
+   20 m and polygons under 0.005 km² are dropped.
 5. **Front.** The front position is where continuous ice ends along a
    hand-drawn flowline. Because a calving front is irregular, the same
    measurement is taken on 13 parallel lines 250 m apart and reported as
@@ -114,10 +117,12 @@ into the upper glacier.
   `way/427652843` (Nordenskiöldbreen, 67 km², last edited 2026-08-30) and
   the unnamed `way/490134176` (18 km², last edited 2017-04-28). Together they
   cover 84 km², against 207 km² of classified ice.
-  - 23 `advance` suggestions, 124.8 km². One polygon of 114 km² is the upper
-    glacier, which OSM does not map as glacier at all. That is a gap in OSM
-    coverage, not an advance of the ice. Most of the rest is ice just seaward
-    of the OSM front.
+  - 16 `unmapped` suggestions, 123.3 km². One polygon of 114 km² is the upper
+    glacier and another of 8 km² is the southern tributaries; OSM does not
+    map either as glacier. This is a gap in OSM coverage, not a change in the
+    ice.
+  - 21 `advance` suggestions, 1.4 km², mostly ice just seaward of the OSM
+    front and along the north-western margin.
   - 29 `retreat` suggestions, 2.4 km², mainly along the northern margin, the
     moraine bands on the southern side and one bay in the front.
   - The classified front lies on average 117 m *seaward* of the OSM front.

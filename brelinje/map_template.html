@@ -17,6 +17,7 @@
   --recent: #35e0f0;
   --retreat: #ff4d4d;
   --advance: #4d8dff;
+  --unmapped: #b98cff;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
 }
@@ -80,7 +81,8 @@ td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
         <label><input type="checkbox" id="l-early" checked><span class="sw dash" style="border-color:var(--early)"></span><span id="t-early"></span></label>
         <label><input type="checkbox" id="l-recent" checked><span class="sw" style="border-color:var(--recent)"></span><span id="t-recent"></span></label>
         <label><input type="checkbox" id="l-retreat" checked><span class="sw fill" style="background:var(--retreat)"></span><span>Suggested: retreat (in OSM, no ice now)</span></label>
-        <label><input type="checkbox" id="l-advance" checked><span class="sw fill" style="background:var(--advance)"></span><span>Suggested: advance (ice now, not in OSM)</span></label>
+        <label><input type="checkbox" id="l-advance" checked><span class="sw fill" style="background:var(--advance)"></span><span>Suggested: advance (ice now, just outside the OSM margin)</span></label>
+        <label><input type="checkbox" id="l-unmapped" checked><span class="sw fill" style="background:var(--unmapped)"></span><span>Suggested: unmapped (ice now, no OSM glacier nearby)</span></label>
         <label><input type="checkbox" id="l-flow"><span class="sw" style="border-color:#fff;border-top-width:1px"></span><span>Flowlines used for front position</span></label>
       </div>
     </div>
@@ -115,6 +117,7 @@ const rows = [
   [osmGap >= 0 ? "Recent front is up-glacier of OSM front by" : "Recent front is seaward of OSM front by", Math.abs(Math.round(osmGap)) + " m"],
   ["Suggested retreat areas", o.suggested_retreat.count + " (" + o.suggested_retreat.area_km2.toFixed(2) + " km²)"],
   ["Suggested advance areas", o.suggested_advance.count + " (" + o.suggested_advance.area_km2.toFixed(2) + " km²)"],
+  ["Ice not mapped in OSM", o.suggested_unmapped.count + " (" + o.suggested_unmapped.area_km2.toFixed(1) + " km²)"],
 ];
 $("summary").innerHTML = rows.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("");
 const years = [...new Set([D.images.early.date.slice(0, 4), D.images.recent.date.slice(0, 4)])].join(", ");
@@ -143,9 +146,9 @@ map.on("load", () => {
       paint: { "raster-fade-duration": 0 }, layout: { visibility: w === current ? "visible" : "none" } });
   }
   for (const k of ["osm", "early", "recent", "changes", "flowlines"]) map.addSource(k, { type: "geojson", data: D[k] });
-  for (const [id, color] of [["retreat", css("--retreat")], ["advance", css("--advance")]]) {
+  for (const [id, color] of [["unmapped", css("--unmapped")], ["retreat", css("--retreat")], ["advance", css("--advance")]]) {
     map.addLayer({ id, type: "fill", source: "changes", filter: ["==", ["get", "change_type"], id],
-      paint: { "fill-color": color, "fill-opacity": 0.5, "fill-outline-color": color } });
+      paint: { "fill-color": color, "fill-opacity": id === "unmapped" ? 0.3 : 0.5, "fill-outline-color": color } });
   }
   map.addLayer({ id: "osm", type: "line", source: "osm", paint: { "line-color": css("--osm"), "line-width": 2 } });
   map.addLayer({ id: "early", type: "line", source: "early", paint: { "line-color": css("--early"), "line-width": 1.6, "line-dasharray": [3, 2] } });
@@ -156,7 +159,7 @@ map.on("load", () => {
   const c = D.flowlines.features.find((x) => x.properties.offset_m === 0).geometry.coordinates;
   map.jumpTo({ center: c[c.length - 2], zoom: 10.8 });
 
-  for (const id of ["retreat", "advance"]) {
+  for (const id of ["retreat", "advance", "unmapped"]) {
     map.on("click", id, (e) => {
       const p = e.features[0].properties;
       const osmUrl = "https://www.openstreetmap.org/" + p.osm_id;
@@ -185,7 +188,7 @@ function bind() {
   $("btn-early").onclick = () => { current = "early"; refreshImage(); };
   $("btn-recent").onclick = () => { current = "recent"; refreshImage(); };
   $("l-image").onchange = refreshImage;
-  for (const [box, layer] of [["l-osm", "osm"], ["l-early", "early"], ["l-recent", "recent"], ["l-retreat", "retreat"], ["l-advance", "advance"], ["l-flow", "flow"]])
+  for (const [box, layer] of [["l-osm", "osm"], ["l-early", "early"], ["l-recent", "recent"], ["l-retreat", "retreat"], ["l-advance", "advance"], ["l-unmapped", "unmapped"], ["l-flow", "flow"]])
     $(box).onchange = (e) => show(layer, e.target.checked);
 }
 </script>

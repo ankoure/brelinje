@@ -97,6 +97,10 @@ compare:
   # Differences are "opened" by this distance first, which removes slivers
   # narrower than twice this (boundary jitter between 10 m pixels and OSM lines).
   sliver_open_m: 10
+  # Ice outside OSM that is further than this from every OSM glacier polygon
+  # is labelled "unmapped" (OSM has no glacier there), not "advance". Ice of
+  # the same body within this distance of it is unmapped too. null = off.
+  unmapped_distance_m: 500
 
 # Front position is measured along this hand-drawn flowline (lon/lat),
 # ordered from up-glacier to out in the fjord.
