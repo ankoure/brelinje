@@ -1,0 +1,128 @@
+# brelinje config: Kronebreen, Kongsfjorden, Svalbard (the backup glacier)
+name: kronebreen
+glacier_name: Kronebreen
+out_dir: out/kronebreen
+
+# WGS84 lon/lat: [west, south, east, north]
+# Covers the whole RGI 7.0 outline of the glacier plus the 2 km clip buffer.
+bbox: [12.40, 78.84, 13.90, 79.19]
+
+# Working grid
+crs: "EPSG:32633"
+resolution: 10
+
+stac:
+  url: "https://earth-search.aws.element84.com/v1"
+  collection: "sentinel-2-l2a"
+  # spec band name -> Earth Search asset key
+  assets:
+    B02: blue
+    B03: green
+    B04: red
+    B08: nir
+    B11: swir16
+    SCL: scl
+
+# Date windows (MM-DD, inclusive). Years are tried in order; the first year
+# with a usable scene wins.
+windows:
+  early:
+    years: [2016, 2017, 2018]
+    # Starts earlier than late August: in 2018 every clear scene from late
+    # Aug to mid Sep has fresh snow on the terrain around the glacier.
+    start: "07-20"
+    end: "09-15"
+  recent:
+    years: [2026, 2025]
+    start: "08-20"
+    end: "09-15"
+
+scene_selection:
+  scl_cloud_classes: [3, 8, 9, 10]   # cloud shadow, cloud medium, cloud high, thin cirrus
+  max_bbox_cloud_pct: 20             # above this, a scene is not usable
+  min_bbox_coverage_pct: 99          # scene must actually cover the bbox
+  cloud_bin_pct: 1                   # scenes within the same bin are ranked by solar-noon distance
+
+  # Scenes confirmed by eye from the quicklooks. The top-ranked 2018 scene
+  # (S2A, same day) has a diagonal seam of missing pixels across the glacier.
+  pinned:
+    early: S2B_33XVH_20180730_2_L2A
+    recent: S2C_33XVH_20260827_0_L2A
+
+# Reference outline: used to clip to the target glacier and to check the
+# result. It is never an input to the ice classification itself.
+reference:
+  # RGI 7.0 served by the GLIMS GeoServer (one bbox-limited WFS request).
+  # For Svalbard, RGI 7.0 is the Norwegian Polar Institute inventory
+  # (König et al. / Nuth et al. 2013), outlines dated 2001-2010.
+  wfs_url: "https://www.glims.org/geoserver/GLIMS/ows"
+  layer: "GLIMS:RGI2000-v7.0-G-07_svalbard_jan_mayen_epsg3857"
+  rgi_id: "RGI2000-v7.0-G-07-00251"
+  buffer_m: 2000              # clip zone = target outline buffered by this ...
+  exclude_neighbours: true    # ... minus the other inventory glaciers (ice divides)
+  max_area_diff_pct: 15       # stop-and-ask limit for recent ice vs reference
+
+classify:
+  ndsi_threshold: 0.4         # ice/snow where NDSI > this
+  # Water where NDWI > this (masked out of ice). The usual 0.2 start value
+  # removes bare, crevassed glacier ice here (NDWI up to ~0.45); fjord water
+  # is ~0.65-1.0, so 0.5 separates them.
+  ndwi_water_threshold: 0.5
+  # Also treated as water: green (B03) reflectance below this. Catches the
+  # turbid meltwater plume at the front (green ~0.12; glacier ice >= 0.25).
+  # Deeply shadowed ice can fall below it too. null = off.
+  min_green_reflectance: 0.18
+  scl_nodata_classes: [3, 8, 9, 10]
+  # SCL cloud pixels with NDSI above this are treated as valid: SCL labels
+  # bright snow as cloud, but real cloud is bright in SWIR (low NDSI).
+  # null = trust SCL fully.
+  scl_cloud_max_ndsi: 0.8
+  # Ice patches with more than this share of their border on water are
+  # floating ice (icebergs, melange) and are dropped. null = off.
+  max_water_border_frac: 0.5
+  opening_px: 3               # square structuring element for morphological opening
+  min_polygon_km2: 0.01
+  max_hole_km2: 0.01          # holes in the ice smaller than this are filled
+  simplify_m: 10
+  method_label: "ndsi>0.4, ndwi mask"   # written to each suggested change
+
+# OpenStreetMap is read-only here. Two interchangeable sources, both cached
+# in data/:
+#   geofabrik - the regional extract as one small .osm.pbf (updated daily)
+#   overpass  - one Overpass query for the bbox (live data, server can be busy)
+osm:
+  source: geofabrik
+  overpass_url: "https://overpass-api.de/api/interpreter"
+  timeout_s: 180
+  pbf_url: "https://download.geofabrik.de/europe/norway/svalbard-janmayen/svalbard-janmayen-latest.osm.pbf"
+
+compare:
+  min_diff_km2: 0.005         # difference polygons smaller than this are noise
+  # Differences are "opened" by this distance first, which removes slivers
+  # narrower than twice this (boundary jitter between 10 m pixels and OSM lines).
+  sliver_open_m: 10
+  # true: "retreat" only where the early image had ice that is gone now, or
+  # where there is open water now. Dry OSM glacier area with no ice on either
+  # date (moraine bands, debris-covered ice, rock) becomes "no_ice_both_dates".
+  retreat_needs_early_ice: true
+  # Retreat narrower than this is dropped: B11 is 20 m, so an edge can shift
+  # by a pixel or two between dates without the ice having moved.
+  retreat_min_width_m: 60
+  # Ice outside OSM that is further than this from every OSM glacier polygon
+  # is labelled "unmapped" (OSM has no glacier there), not "advance". Ice of
+  # the same body within this distance of it is unmapped too. null = off.
+  unmapped_distance_m: 500
+
+# Front position is measured along this hand-drawn flowline (lon/lat),
+# ordered from up-glacier to out in the fjord.
+front:
+  centerline:
+    - [13.09381, 78.88940]
+    - [12.86274, 78.88159]
+    - [12.44568, 78.87566]
+  # Parallel copies of the line (metres, sideways) to average out the
+  # irregular shape of a calving front. 0 is the centerline itself.
+  # These 6 lines span Kronebreen's part of the shared calving front at
+  # 250 m spacing (further north the lines run along the land margin).
+  offsets_m: [-250, 0, 250, 500, 750, 1000]
+  gap_tolerance_m: 60         # bridge gaps this short (crevasses, moraine bands)

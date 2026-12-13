@@ -1,6 +1,6 @@
 {
   "glacier": "Nordenskiöldbreen",
-  "generated": "2026-12-13T00:39:33+00:00",
+  "generated": "2026-12-13T00:54:58+00:00",
   "method": "ndsi>0.4, ndwi mask",
   "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
   "scenes": {
@@ -14,20 +14,20 @@
     }
   },
   "ice_area_km2": {
-    "2018-07-30": 201.14,
-    "2026-08-20": 206.57
+    "2018-07-30": 201.01,
+    "2026-08-20": 206.46
   },
   "nodata_in_zone_km2": {
     "2018-07-30": 7.45,
     "2026-08-20": 0.01
   },
-  "area_change_km2": 5.43,
+  "area_change_km2": 5.45,
   "area_change_note": "Area is all snow and ice inside the clip zone, so it moves with seasonal snow patches and cloud masking as well as with the glacier. Front retreat is the more reliable change measure.",
   "reference": {
     "source": "RGI 7.0 (Norwegian Polar Institute inventory), RGI2000-v7.0-G-07-00475",
     "area_km2": 206.16,
-    "recent_vs_reference_pct": 0.2,
-    "early_vs_reference_pct": -2.44
+    "recent_vs_reference_pct": 0.14,
+    "early_vs_reference_pct": -2.5
   },
   "front_retreat_m": {
     "from": "2018-07-30",
@@ -73,23 +73,23 @@
       }
     ],
     "osm_area_in_zone_km2": 84.19,
-    "recent_ice_area_km2": 206.57,
-    "area_difference_km2": 122.38,
+    "recent_ice_area_km2": 206.46,
+    "area_difference_km2": 122.27,
     "suggested_retreat": {
-      "count": 23,
-      "area_km2": 0.478
+      "count": 24,
+      "area_km2": 0.489
     },
     "suggested_advance": {
       "count": 21,
       "area_km2": 1.443
     },
     "suggested_unmapped": {
-      "count": 16,
-      "area_km2": 123.332
+      "count": 13,
+      "area_km2": 123.219
     },
     "no_ice_both_dates": {
       "count": 23,
-      "area_km2": 1.224
+      "area_km2": 1.206
     },
     "change_types": {
       "retreat": "inside an OSM glacier polygon, ice on the early image, not ice now",

@@ -12,7 +12,7 @@ import rasterio
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
-from .classify import NODATA, _parts, polygonize
+from .classify import NODATA, WATER, _parts, polygonize
 from .config import Config, write_json
 from .osm import load_osm
 from .reference import clip_zone, load_reference
@@ -26,30 +26,39 @@ def load_outlines(cfg: Config) -> gpd.GeoDataFrame:
     return gpd.read_file(path).set_index("window")
 
 
-def nodata_geom(cfg: Config, date: str):
+def class_geom(cfg: Config, date: str, value: int):
     with rasterio.open(cfg.data_dir / f"class_{date}.tif") as src:
         cls = src.read(1)
-    return polygonize(cls == NODATA, cfg)
+    return polygonize(cls == value, cfg)
+
+
+def nodata_geom(cfg: Config, date: str):
+    return class_geom(cfg, date, NODATA)
 
 
 # ---------------------------------------------------------------- differences
 
 
-def differences(cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone, early=None) -> gpd.GeoDataFrame:
+def differences(
+    cfg: Config, recent, nodata, osm: gpd.GeoDataFrame, zone, early=None, water=None
+) -> gpd.GeoDataFrame:
     """Retreat / advance / unmapped polygons between OSM glaciers and recent ice."""
     c = cfg["compare"]
     osm_union = osm.geometry.union_all()
     retreat = osm_union.intersection(zone).difference(recent)
     if nodata is not None:
         retreat = retreat.difference(nodata)  # cloud is "unknown", not "no ice"
-    # Only call it retreat where the early image shows ice that is gone now.
-    # OSM glacier area that is not ice on either date is usually debris-covered
-    # ice or a moraine band (which NDSI cannot see), rock inside a generously
-    # drawn outline, or ice lost before the early image. A person has to judge.
+    # Only call it retreat where the early image shows ice that is gone now,
+    # or where there is open water now (water cannot be debris-covered ice, so
+    # that is ice lost before the early image). OSM glacier area that is dry
+    # and not ice on either date is usually debris-covered ice or a moraine
+    # band (which NDSI cannot see), or rock inside a generously drawn outline.
+    # A person has to judge those.
     no_ice_both = None
     if early is not None and c.get("retreat_needs_early_ice", True):
-        no_ice_both = retreat.difference(early)
-        retreat = retreat.intersection(early)
+        confirmed = early if water is None else early.union(water)
+        no_ice_both = retreat.difference(confirmed)
+        retreat = retreat.intersection(confirmed)
 
     not_in_osm = recent.difference(osm_union)
 
@@ -229,7 +238,8 @@ def run(cfg: Config) -> dict:
     osm = osm[osm.intersects(zone)].reset_index(drop=True)
     nodata = nodata_geom(cfg, recent["image_date"])
 
-    diffs = differences(cfg, recent.geometry, nodata, osm, zone, early=early.geometry)
+    water = class_geom(cfg, recent["image_date"], WATER)
+    diffs = differences(cfg, recent.geometry, nodata, osm, zone, early=early.geometry, water=water)
     diffs["image_id"] = recent["image_id"]
     diffs["image_date"] = recent["image_date"]
     diffs["method"] = cfg["classify"]["method_label"]

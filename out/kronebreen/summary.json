@@ -1,0 +1,144 @@
+{
+  "glacier": "Kronebreen",
+  "generated": "2026-12-13T00:55:48+00:00",
+  "method": "ndsi>0.4, ndwi mask",
+  "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
+  "scenes": {
+    "2018-07-30": {
+      "window": "early",
+      "image_id": "S2B_33XVH_20180730_2_L2A"
+    },
+    "2026-08-27": {
+      "window": "recent",
+      "image_id": "S2C_33XVH_20260827_0_L2A"
+    }
+  },
+  "ice_area_km2": {
+    "2018-07-30": 289.55,
+    "2026-08-27": 289.37
+  },
+  "nodata_in_zone_km2": {
+    "2018-07-30": 7.32,
+    "2026-08-27": 0.0
+  },
+  "area_change_km2": -0.18,
+  "area_change_note": "Area is all snow and ice inside the clip zone, so it moves with seasonal snow patches and cloud masking as well as with the glacier. Front retreat is the more reliable change measure.",
+  "reference": {
+    "source": "RGI 7.0 (Norwegian Polar Institute inventory), RGI2000-v7.0-G-07-00251",
+    "area_km2": 295.28,
+    "recent_vs_reference_pct": -2.0,
+    "early_vs_reference_pct": -1.94
+  },
+  "front_retreat_m": {
+    "from": "2018-07-30",
+    "to": "2026-08-27",
+    "years": 8.08,
+    "mean_of_flowlines": 2541.7,
+    "median_of_flowlines": 2574.2,
+    "n_flowlines": 6,
+    "centerline": 2499.5,
+    "range": [
+      2219.3,
+      2722.4
+    ],
+    "per_flowline": {
+      "-250": 2219.3,
+      "+0": 2499.5,
+      "+250": 2722.4,
+      "+500": 2617.0,
+      "+750": 2531.4,
+      "+1000": 2660.3
+    },
+    "mean_rate_m_per_year": 314.7,
+    "sign": "positive = front moved up-glacier (retreat)"
+  },
+  "osm_vs_recent": {
+    "osm_features": [
+      {
+        "osm_id": "relation/21420546",
+        "osm_last_edit": "2026-09-20T19:26:56Z",
+        "name": "Brattbreen"
+      },
+      {
+        "osm_id": "relation/21420552",
+        "osm_last_edit": "2026-09-20T19:30:15Z",
+        "name": "Fatumbreen"
+      },
+      {
+        "osm_id": "relation/21420584",
+        "osm_last_edit": "2026-09-20T19:41:48Z",
+        "name": "Kronepasset"
+      },
+      {
+        "osm_id": "relation/21384452",
+        "osm_last_edit": "2026-09-20T15:50:56Z",
+        "name": "Infantfonna"
+      },
+      {
+        "osm_id": "relation/21419742",
+        "osm_last_edit": "2026-09-20T14:50:16Z",
+        "name": "Kronebreen"
+      },
+      {
+        "osm_id": "relation/21384467",
+        "osm_last_edit": "2026-09-20T19:43:50Z",
+        "name": "Holmströmbreen"
+      },
+      {
+        "osm_id": "relation/21420602",
+        "osm_last_edit": "2026-09-20T19:49:54Z",
+        "name": "Staurbreen"
+      },
+      {
+        "osm_id": "relation/21420696",
+        "osm_last_edit": "2026-09-20T20:15:10Z",
+        "name": "Diadembreen"
+      },
+      {
+        "osm_id": "relation/21420666",
+        "osm_last_edit": "2026-09-20T20:11:46Z",
+        "name": "Exilpasset"
+      },
+      {
+        "osm_id": "way/1560586113",
+        "osm_last_edit": "2026-09-19T20:39:46Z",
+        "name": NaN
+      }
+    ],
+    "osm_area_in_zone_km2": 85.92,
+    "recent_ice_area_km2": 289.37,
+    "area_difference_km2": 203.45,
+    "suggested_retreat": {
+      "count": 9,
+      "area_km2": 9.216
+    },
+    "suggested_advance": {
+      "count": 22,
+      "area_km2": 5.635
+    },
+    "suggested_unmapped": {
+      "count": 8,
+      "area_km2": 208.773
+    },
+    "no_ice_both_dates": {
+      "count": 12,
+      "area_km2": 1.269
+    },
+    "change_types": {
+      "retreat": "inside an OSM glacier polygon, ice on the early image, not ice now",
+      "no_ice_both_dates": "inside an OSM glacier polygon, not ice on either image (debris-covered ice, moraine, rock or older retreat: needs a person to judge)",
+      "advance": "ice now, just outside an OSM glacier margin",
+      "unmapped": "ice now, where OSM has no glacier polygon nearby"
+    },
+    "front_osm_to_recent_m": {
+      "mean_of_flowlines": 3095.6,
+      "median_of_flowlines": 3149.2,
+      "centerline": 3120.5,
+      "range": [
+        2694.9,
+        3292.7
+      ],
+      "sign": "positive = recent front is up-glacier of the OSM front"
+    }
+  }
+}

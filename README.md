@@ -66,7 +66,9 @@ Outputs in `out/`:
    where NDSI > 0.4. Water is masked with NDWI = (B03 − B08) / (B03 + B08)
    above 0.5, plus a brightness floor (B03 < 0.18) for sediment-laden
    meltwater. SCL cloud and shadow pixels become "no data", not "no ice",
-   except where NDSI is above 0.8: SCL often labels bright snow as cloud. Then
+   except where NDSI is above 0.8: SCL often labels bright snow as cloud. Ice
+   patches with more than half their border on water are dropped as floating
+   ice (icebergs and melange). Then
    a 3×3 opening, removal of patches under 0.01 km², filling of small holes,
    polygonising and a 10 m simplification.
 3. **Clip.** Keep ice inside the reference outline buffered by 2 km, minus
@@ -75,12 +77,14 @@ Outputs in `out/`:
    for Svalbard is the Norwegian Polar Institute inventory. It is used for
    clipping and checking, never as input to the classification.
 4. **Compare.** Four kinds of difference, all written with a `change_type`:
-   - `retreat`: inside an OSM `natural=glacier` polygon, ice on the early
-     image, not ice now (no-data excluded), and at least 60 m wide.
-   - `no_ice_both_dates`: inside an OSM glacier polygon but not ice on either
-     image. Usually a moraine band or debris-covered ice that NDSI cannot
-     see, rock inside the OSM outline, or ice lost before the early image.
-     This is a flag for a person to judge, not a suggested edit.
+   - `retreat`: inside an OSM `natural=glacier` polygon, not ice now
+     (no-data excluded), at least 60 m wide, and either ice on the early
+     image or open water now. Water inside an OSM glacier polygon is ice
+     that was lost before the early image.
+   - `no_ice_both_dates`: inside an OSM glacier polygon, dry, and not ice on
+     either image. Usually a moraine band or debris-covered ice that NDSI
+     cannot see, or rock inside the OSM outline. This is a flag for a person
+     to judge, not a suggested edit.
    - `advance`: ice now, just outside an OSM glacier margin.
    - `unmapped`: ice now, more than 500 m from any OSM glacier polygon, plus
      the rest of the same ice body within 500 m of it. OSM has no glacier
@@ -103,8 +107,8 @@ into the upper glacier.
 |---|---|---|
 | Scene | `S2A_33XWH_20180730_0_L2A` | `S2C_33XWH_20260820_2_L2A` |
 | Cloud in bbox (SCL) | 2.5% | 3.6% |
-| Ice area in clip zone | 201.1 km² | 206.6 km² |
-| Difference from reference (206.2 km², dated 2007) | −2.4% | +0.2% |
+| Ice area in clip zone | 201.0 km² | 206.5 km² |
+| Difference from reference (206.2 km², dated 2007) | −2.5% | +0.1% |
 
 - **Front retreat, 2018 to 2026:** 181 m as the mean of 13 flowlines, about
   22 m per year. The retreat is uneven. The northern third of the front moved
@@ -126,20 +130,49 @@ into the upper glacier.
 - **OSM comparison:** two OSM polygons fall in the clip zone:
   `way/427652843` (Nordenskiöldbreen, 67 km², last edited 2026-08-30) and
   the unnamed `way/490134176` (18 km², last edited 2017-04-28). Together they
-  cover 84 km², against 207 km² of classified ice.
-  - 16 `unmapped` suggestions, 123.3 km². One polygon of 114 km² is the upper
+  cover 84 km², against 206 km² of classified ice.
+  - 13 `unmapped` suggestions, 123.2 km². One polygon of 114 km² is the upper
     glacier and another of 8 km² is the southern tributaries; OSM does not
     map either as glacier. This is a gap in OSM coverage, not a change in the
     ice.
   - 21 `advance` suggestions, 1.4 km², mostly ice just seaward of the OSM
     front and along the north-western margin.
-  - 23 `retreat` suggestions, 0.48 km²: places in the front and along the
+  - 24 `retreat` suggestions, 0.49 km²: places in the front and along the
     northern margin where the 2018 image had ice and the 2026 image does not.
-  - 23 `no_ice_both_dates` flags, 1.22 km², almost all of it the medial and
+  - 23 `no_ice_both_dates` flags, 1.21 km², almost all of it the medial and
     lateral moraine bands on the southern side.
   - The classified front lies on average 117 m *seaward* of the OSM front.
     The OSM line was edited ten days after the image and is drawn as a few
     straight segments, so it cuts behind the actual ice edge.
+
+## Second glacier: Kronebreen
+
+`config/kronebreen.yaml` runs the same pipeline on Kronebreen in
+Kongsfjorden, with the same thresholds and its own bbox, reference outline
+and flowline. Outputs go to `out/kronebreen/`.
+
+```sh
+uv run brelinje run config/kronebreen.yaml
+```
+
+| | 2018-07-30 | 2026-08-27 |
+|---|---|---|
+| Scene | `S2B_33XVH_20180730_2_L2A` | `S2C_33XVH_20260827_0_L2A` |
+| Ice area in clip zone | 289.6 km² | 289.4 km² |
+| Difference from reference (295.3 km², dated 2007) | −1.9% | −2.0% |
+
+- **Front retreat, 2018 to 2026:** 2.54 km as the mean of 6 flowlines (range
+  2.2 to 2.7 km), about 315 m per year. This has not been checked against a
+  published figure.
+- **OSM comparison:** the OSM front of `relation/21419742` (Kronebreen, last
+  edited 2026-09-20) is about 3.1 km seaward of the 2026 ice front. 9
+  `retreat` suggestions cover 9.2 km², nearly all of it open fjord in front
+  of the glacier. 8 `unmapped` polygons cover 208.8 km²: as on
+  Nordenskiöldbreen, OSM maps only the lower glacier. There are also 22
+  `advance` polygons (5.6 km²) and 12 `no_ice_both_dates` flags (1.3 km²)
+  that have not been looked at individually.
+- **Known false retreat:** about 1 km² at the southern edge of the front is
+  glacier ice in mountain shadow on the 2026 image, not retreat.
 
 ## Known limits
 
@@ -148,8 +181,14 @@ into the upper glacier.
   They are reported as `no_ice_both_dates`, not as retreat, but brelinje
   cannot tell debris-covered ice from bare rock. A few small retreat polygons
   remain where a band widened between the two dates.
-- **Retreat needs two images.** Ice that disappeared before the early image
-  is not reported as retreat, even if OSM still shows it.
+- **Older retreat on land is not reported as retreat.** Ice that disappeared
+  before the early image shows as retreat only where there is open water
+  now; on dry ground it lands in `no_ice_both_dates`.
+- **Floating ice and shadow at a calving front.** Ice melange that touches
+  the shore or the glacier is still classified as ice. In the other
+  direction, shadowed water-like pixels can make a real, shadow-bordered ice
+  patch look like floating ice, so it is dropped (seen at the southern edge
+  of the Kronebreen front).
 - **Shadows.** Deeply shadowed ice can fall below the brightness floor and
   drop out; the sun is only 20 to 30° above the horizon at this latitude.
 - **Seasonal snow** is indistinguishable from glacier ice with these indices.

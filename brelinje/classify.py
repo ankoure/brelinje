@@ -21,7 +21,7 @@ from .load import geobox, load_bands
 from .reference import clip_zone, load_reference, target_outline
 from .search import load_scenes, rgb_array
 
-NOT_ICE, ICE, NODATA = 0, 1, 255
+NOT_ICE, ICE, WATER, NODATA = 0, 1, 2, 255
 
 
 def scene_date(item: pystac.Item) -> str:
@@ -37,16 +37,17 @@ def indices(ds) -> tuple[np.ndarray, np.ndarray]:
 
 
 def classify_raster(ds, cfg: Config) -> np.ndarray:
-    """Per-pixel class: ICE, NOT_ICE or NODATA (cloud / shadow / missing)."""
+    """Per-pixel class: ICE, WATER, NOT_ICE or NODATA (cloud / shadow / missing)."""
     c = cfg["classify"]
     ndsi, ndwi = indices(ds)
+    snow_like = ndsi > c["ndsi_threshold"]
     water = ndwi > c["ndwi_water_threshold"]
     min_green = c.get("min_green_reflectance")
     if min_green is not None:
         # Sediment-laden meltwater at the calving front has a low NDWI and a
         # snow-like NDSI, but it is much darker than ice.
-        water |= ds["B03"].values < min_green
-    ice = (ndsi > c["ndsi_threshold"]) & ~water
+        water |= snow_like & (ds["B03"].values < min_green)
+    ice = snow_like & ~water
     nodata = np.isin(ds["SCL"].values, c["scl_nodata_classes"])
     max_ndsi = c.get("scl_cloud_max_ndsi")
     if max_ndsi is not None:
@@ -63,6 +64,19 @@ def classify_raster(ds, cfg: Config) -> np.ndarray:
 
     # Drop small ice patches.
     ice = _remove_small(ice, c["min_polygon_km2"] / px_km2)
+
+    # Drop floating ice: icebergs and ice melange in front of a calving
+    # glacier are bright ice too, but they are mostly bordered by water.
+    max_frac = c.get("max_water_border_frac")
+    if max_frac is not None:
+        lab, n = ndimage.label(ice)
+        ring = np.ones((5, 5), bool)
+        for i, sl in enumerate(ndimage.find_objects(lab), start=1):
+            sl = tuple(slice(max(a.start - 2, 0), a.stop + 2) for a in sl)
+            comp = lab[sl] == i
+            border = ndimage.binary_dilation(comp, structure=ring) & ~comp
+            if border.any() and water[sl][border].mean() > max_frac:
+                ice[sl][comp] = False
 
     # Fill small holes (moulins, debris, melt ponds) but never cloud holes.
     holes = ~ice & ~nodata
@@ -84,6 +98,7 @@ def classify_raster(ds, cfg: Config) -> np.ndarray:
 
     out = np.full(ice.shape, NOT_ICE, "uint8")
     out[ice] = ICE
+    out[water & ~ice] = WATER
     out[nodata & ~ice] = NODATA
     return out
 

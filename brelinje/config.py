@@ -34,7 +34,8 @@ class Config:
 
     @property
     def out_dir(self) -> Path:
-        d = self.root / "out"
+        # Default "out"; a second glacier sets out_dir so it does not overwrite the first.
+        d = self.root / self.raw.get("out_dir", "out")
         d.mkdir(parents=True, exist_ok=True)
         return d
 
