@@ -186,8 +186,13 @@ def overlay_png(cfg, item, cls, ice, zone, target, scene, path, diffs=None):
         ax.imshow(rgb, extent=extent)
         ax.imshow(nod, extent=extent, cmap=ListedColormap(["magenta"]), alpha=0.45)
         _plot_geom(ax, zone, color="white", linewidth=0.6, linestyle=":")
-        _plot_geom(ax, target.geometry if hasattr(target, "geometry") else target,
-                   color="yellow", linewidth=1.0, linestyle="--")
+        _plot_geom(
+            ax,
+            target.geometry if hasattr(target, "geometry") else target,
+            color="yellow",
+            linewidth=1.0,
+            linestyle="--",
+        )
         _plot_geom(ax, ice, color="cyan", linewidth=1.1)
         ax.ticklabel_format(style="plain")
     zb = zone.bounds
@@ -199,11 +204,26 @@ def overlay_png(cfg, item, cls, ice, zone, target, scene, path, diffs=None):
     axes[1].set_title("Calving front")
     handles = [
         plt.Line2D([], [], color="cyan", lw=1.5, label="classified ice"),
-        plt.Line2D([], [], color="yellow", lw=1.2, ls="--", label="reference (RGI 7.0 / NPI)"),
+        plt.Line2D(
+            [], [], color="yellow", lw=1.2, ls="--", label="reference (RGI 7.0 / NPI)"
+        ),
         plt.Line2D([], [], color="white", lw=1, ls=":", label="clip zone"),
-        plt.Rectangle((0, 0), 1, 1, color="magenta", alpha=0.45, label="no data (SCL cloud/shadow)"),
+        plt.Rectangle(
+            (0, 0),
+            1,
+            1,
+            color="magenta",
+            alpha=0.45,
+            label="no data (SCL cloud/shadow)",
+        ),
     ]
-    axes[0].legend(handles=handles, loc="lower right", fontsize=8, facecolor="#333", labelcolor="white")
+    axes[0].legend(
+        handles=handles,
+        loc="lower right",
+        fontsize=8,
+        facecolor="#333",
+        labelcolor="white",
+    )
     area = ice.area / 1e6 if ice is not None else 0
     fig.suptitle(
         f"{cfg['glacier_name']}  {item.datetime:%Y-%m-%d}  {item.id}   "
@@ -253,7 +273,10 @@ def compare_with_reference(ice, nodata_geom, target_geom, cfg: Config) -> dict:
         "in_reference_not_ice_km2": round(ref_only.area / 1e6, 2),
         "ice_not_in_reference_km2": round(ice_only.area / 1e6, 2),
         "nodata_in_reference_km2": round(
-            (nodata_geom.intersection(target_geom).area / 1e6) if nodata_geom is not None else 0, 2
+            (nodata_geom.intersection(target_geom).area / 1e6)
+            if nodata_geom is not None
+            else 0,
+            2,
         ),
         "largest_in_reference_not_ice": top(ref_only),
         "largest_ice_not_in_reference": top(ice_only),
@@ -276,18 +299,35 @@ def run(cfg: Config) -> dict:
         save_class_raster(cls, cfg, cfg.data_dir / f"class_{date}.tif")
         ice = ice_outline(cls, cfg, zone, target.geometry)
         nodata_geom = polygonize(cls == NODATA, cfg)
-        nodata_zone = nodata_geom.intersection(zone) if nodata_geom is not None else None
-        overlay_png(cfg, item, cls, ice, zone, target, scene, cfg.out_dir / f"overlay_{date}.png")
+        nodata_zone = (
+            nodata_geom.intersection(zone) if nodata_geom is not None else None
+        )
+        overlay_png(
+            cfg,
+            item,
+            cls,
+            ice,
+            zone,
+            target,
+            scene,
+            cfg.out_dir / f"overlay_{date}.png",
+        )
 
         entry = {
             "window": window,
             "image_id": item.id,
             "ice_area_km2": round(ice.area / 1e6, 2),
-            "nodata_in_zone_km2": round(nodata_zone.area / 1e6, 2) if nodata_zone is not None else 0,
-            "vs_reference": compare_with_reference(ice, nodata_geom, target.geometry, cfg),
+            "nodata_in_zone_km2": round(nodata_zone.area / 1e6, 2)
+            if nodata_zone is not None
+            else 0,
+            "vs_reference": compare_with_reference(
+                ice, nodata_geom, target.geometry, cfg
+            ),
         }
         stats["dates"][date] = entry
-        outlines.append({"window": window, "image_date": date, "image_id": item.id, "geometry": ice})
+        outlines.append(
+            {"window": window, "image_date": date, "image_id": item.id, "geometry": ice}
+        )
         r = entry["vs_reference"]
         print(
             f"[classify] {date}: ice {entry['ice_area_km2']} km², reference "

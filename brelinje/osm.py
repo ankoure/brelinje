@@ -61,7 +61,7 @@ def _line(geom: list[dict]) -> LineString | None:
 
 
 def _rings_to_area(lines: list[LineString]):
-    lines = [l for l in lines if l is not None]
+    lines = [line for line in lines if line is not None]
     if not lines:
         return None
     polys = list(polygonize(unary_union(lines)))
@@ -85,14 +85,20 @@ def parse(raw: dict, cfg: Config) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
                 continue
             if tags.get("natural") == "coastline":
                 coast.append({**meta, "geometry": line})
-            elif tags.get("natural") == "glacier" and line.is_ring and len(line.coords) >= 4:
+            elif (
+                tags.get("natural") == "glacier"
+                and line.is_ring
+                and len(line.coords) >= 4
+            ):
                 glaciers.append({**meta, "geometry": Polygon(line.coords).buffer(0)})
         elif el["type"] == "relation" and tags.get("natural") == "glacier":
             outers, inners = [], []
             for m in el.get("members", []):
                 if m.get("type") != "way" or "geometry" not in m:
                     continue
-                (inners if m.get("role") == "inner" else outers).append(_line(m["geometry"]))
+                (inners if m.get("role") == "inner" else outers).append(
+                    _line(m["geometry"])
+                )
             area = _rings_to_area(outers)
             if area is None:
                 print(f"[osm] could not build polygon for {meta['osm_id']}")
@@ -117,13 +123,19 @@ def fetch_pbf(cfg: Config):
     if path.exists():
         print(f"[osm] using cached extract {path}")
         return path
-    resp = requests.get(cfg["osm"]["pbf_url"], headers={"User-Agent": USER_AGENT}, timeout=300)
+    resp = requests.get(
+        cfg["osm"]["pbf_url"], headers={"User-Agent": USER_AGENT}, timeout=300
+    )
     resp.raise_for_status()
     path.write_bytes(resp.content)
     # "latest" redirects to a dated file; keep which one we got.
     write_json(
         cfg.data_dir / "osm_extract.json",
-        {"url": resp.url, "last_modified": resp.headers.get("Last-Modified"), "bytes": len(resp.content)},
+        {
+            "url": resp.url,
+            "last_modified": resp.headers.get("Last-Modified"),
+            "bytes": len(resp.content),
+        },
     )
     print(f"[osm] downloaded {resp.url} ({len(resp.content) / 1e6:.1f} MB) -> {path}")
     return path
@@ -140,7 +152,9 @@ def parse_pbf(path, cfg: Config) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
         osmium.FileProcessor(str(path))
         .with_locations()
         .with_areas()
-        .with_filter(osmium.filter.TagFilter(("natural", "glacier"), ("natural", "coastline")))
+        .with_filter(
+            osmium.filter.TagFilter(("natural", "glacier"), ("natural", "coastline"))
+        )
     )
     for obj in fp:
         natural = obj.tags.get("natural")

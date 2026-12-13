@@ -164,7 +164,8 @@ def find_scenes(cfg: Config) -> dict:
 
     missing = [w for w in cfg["windows"] if w not in chosen]
     scenes = {
-        w: {**row, "item": items_by_id[row["id"]].to_dict()} for w, row in chosen.items()
+        w: {**row, "item": items_by_id[row["id"]].to_dict()}
+        for w, row in chosen.items()
     }
     write_json(cfg.data_dir / "scenes.json", scenes)
     if missing:

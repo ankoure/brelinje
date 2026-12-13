@@ -65,10 +65,13 @@ def export_summary(cfg: Config) -> dict:
         "method": cls["method"],
         "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
         "scenes": {
-            d: {"window": v["window"], "image_id": v["image_id"]} for d, v in cls["dates"].items()
+            d: {"window": v["window"], "image_id": v["image_id"]}
+            for d, v in cls["dates"].items()
         },
         "ice_area_km2": area,
-        "nodata_in_zone_km2": {d: v["nodata_in_zone_km2"] for d, v in cls["dates"].items()},
+        "nodata_in_zone_km2": {
+            d: v["nodata_in_zone_km2"] for d, v in cls["dates"].items()
+        },
         "area_change_km2": round(area[r] - area[e], 2),
         "area_change_note": (
             "Area is all snow and ice inside the clip zone, so it moves with "
@@ -76,7 +79,8 @@ def export_summary(cfg: Config) -> dict:
             "Front retreat is the more reliable change measure."
         ),
         "reference": {
-            "source": "RGI 7.0 (Norwegian Polar Institute inventory), " + cfg["reference"]["rgi_id"],
+            "source": "RGI 7.0 (Norwegian Polar Institute inventory), "
+            + cfg["reference"]["rgi_id"],
             "area_km2": cls["dates"][r]["vs_reference"]["reference_area_km2"],
             "recent_vs_reference_pct": cls["dates"][r]["vs_reference"]["area_diff_pct"],
             "early_vs_reference_pct": cls["dates"][e]["vs_reference"]["area_diff_pct"],
@@ -187,8 +191,17 @@ def _fc(gdf: gpd.GeoDataFrame) -> dict:
     gdf = gdf.to_crs(4326)
     feats = []
     for _, row in gdf.iterrows():
-        props = {k: (None if v is None or v != v else v) for k, v in row.drop("geometry").items()}
-        feats.append({"type": "Feature", "properties": props, "geometry": _round(mapping(row.geometry))})
+        props = {
+            k: (None if v is None or v != v else v)
+            for k, v in row.drop("geometry").items()
+        }
+        feats.append(
+            {
+                "type": "Feature",
+                "properties": props,
+                "geometry": _round(mapping(row.geometry)),
+            }
+        )
     return {"type": "FeatureCollection", "features": feats}
 
 
@@ -220,15 +233,22 @@ def export_map(cfg: Config, changes: gpd.GeoDataFrame, summary: dict) -> None:
             "id": scenes[window]["item"].id,
         }
     lines = gpd.GeoDataFrame(
-        [{"offset_m": off, "geometry": g} for off, g in flowlines(cfg).items()], crs=cfg["crs"]
+        [{"offset_m": off, "geometry": g} for off, g in flowlines(cfg).items()],
+        crs=cfg["crs"],
     )
     data = {
         "glacier": cfg["glacier_name"],
         "bbox": list(cfg.bbox),
         "images": images,
         "osm": _fc(osm[["osm_id", "osm_last_edit", "name", "geometry"]]),
-        "early": _fc(outlines[outlines.window == "early"][["image_date", "image_id", "geometry"]]),
-        "recent": _fc(outlines[outlines.window == "recent"][["image_date", "image_id", "geometry"]]),
+        "early": _fc(
+            outlines[outlines.window == "early"][["image_date", "image_id", "geometry"]]
+        ),
+        "recent": _fc(
+            outlines[outlines.window == "recent"][
+                ["image_date", "image_id", "geometry"]
+            ]
+        ),
         "changes": _fc(changes),
         "flowlines": _fc(lines),
         "summary": summary,
@@ -237,8 +257,14 @@ def export_map(cfg: Config, changes: gpd.GeoDataFrame, summary: dict) -> None:
     template = (cfg.root / "brelinje" / "map_template.html").read_text(encoding="utf-8")
     html = (
         template.replace("/*__MAPLIBRE_CSS__*/", _vendor(cfg, "maplibre-gl.css"))
-        .replace("/*__MAPLIBRE_JS__*/", _vendor(cfg, "maplibre-gl.js").replace("</script", "<\\/script"))
-        .replace("/*__DATA__*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+        .replace(
+            "/*__MAPLIBRE_JS__*/",
+            _vendor(cfg, "maplibre-gl.js").replace("</script", "<\\/script"),
+        )
+        .replace(
+            "/*__DATA__*/null",
+            json.dumps(data, ensure_ascii=False).replace("</", "<\\/"),
+        )
         .replace("__TITLE__", f"brelinje: {cfg['glacier_name']}")
     )
     out = cfg.out_dir / "map"

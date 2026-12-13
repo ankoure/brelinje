@@ -18,7 +18,11 @@ def load_reference(cfg: Config) -> gpd.GeoDataFrame:
     path = cfg.data_dir / "reference_rgi7.geojson"
     cached_bbox = cfg.data_dir / "reference_rgi7.bbox"
     bbox_str = ",".join(str(v) for v in cfg.bbox)
-    if not path.exists() or not cached_bbox.exists() or cached_bbox.read_text() != bbox_str:
+    if (
+        not path.exists()
+        or not cached_bbox.exists()
+        or cached_bbox.read_text() != bbox_str
+    ):
         resp = requests.get(
             ref["wfs_url"],
             params={
@@ -46,7 +50,9 @@ def target_outline(cfg: Config, gdf: gpd.GeoDataFrame | None = None) -> gpd.GeoS
     gdf = load_reference(cfg) if gdf is None else gdf
     row = gdf[gdf["rgi_id"] == cfg["reference"]["rgi_id"]]
     if row.empty:
-        raise SystemExit(f"Reference glacier {cfg['reference']['rgi_id']} not found in bbox")
+        raise SystemExit(
+            f"Reference glacier {cfg['reference']['rgi_id']} not found in bbox"
+        )
     return row.iloc[0]
 
 

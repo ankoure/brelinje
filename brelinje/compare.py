@@ -10,7 +10,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 from shapely.geometry import LineString, Point
-from shapely.ops import unary_union
 
 from .classify import NODATA, WATER, _parts, polygonize
 from .config import Config, write_json
@@ -120,7 +119,9 @@ def differences(
 def flowlines(cfg: Config) -> dict[float, LineString]:
     f = cfg["front"]
     line = (
-        gpd.GeoSeries([LineString(f["centerline"])], crs="EPSG:4326").to_crs(cfg["crs"]).iloc[0]
+        gpd.GeoSeries([LineString(f["centerline"])], crs="EPSG:4326")
+        .to_crs(cfg["crs"])
+        .iloc[0]
     )
     out = {}
     for off in f.get("offsets_m", [0]):
@@ -138,7 +139,11 @@ def front_along(line: LineString, poly, gap_tol: float) -> float | None:
     inter = line.intersection(poly)
     segs = [g for g in getattr(inter, "geoms", [inter]) if g.geom_type == "LineString"]
     spans = sorted(
-        tuple(sorted((line.project(Point(s.coords[0])), line.project(Point(s.coords[-1])))))
+        tuple(
+            sorted(
+                (line.project(Point(s.coords[0])), line.project(Point(s.coords[-1])))
+            )
+        )
         for s in segs
     )
     if not spans:
@@ -188,20 +193,34 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
     lines = flowlines(cfg)
     fig, ax = plt.subplots(figsize=(13, 11))
     ax.imshow(rgb, extent=extent)
-    for ct, color in (("no_ice_both_dates", "peru"), ("retreat", "red"), ("advance", "dodgerblue"), ("unmapped", "mediumorchid")):
+    for ct, color in (
+        ("no_ice_both_dates", "peru"),
+        ("retreat", "red"),
+        ("advance", "dodgerblue"),
+        ("unmapped", "mediumorchid"),
+    ):
         sel = diffs[diffs.change_type == ct]
         if not sel.empty:
             sel.plot(ax=ax, color=color, alpha=0.45)
     osm.boundary.plot(ax=ax, color="orange", linewidth=1.4)
-    gpd.GeoSeries([early]).boundary.plot(ax=ax, color="yellow", linewidth=1.0, linestyle="--")
+    gpd.GeoSeries([early]).boundary.plot(
+        ax=ax, color="yellow", linewidth=1.0, linestyle="--"
+    )
     gpd.GeoSeries([recent]).boundary.plot(ax=ax, color="cyan", linewidth=1.0)
     for off, line in lines.items():
-        ax.plot(*line.xy, color="white", linewidth=1.2 if off == 0 else 0.6, linestyle="-" if off == 0 else ":")
+        ax.plot(
+            *line.xy,
+            color="white",
+            linewidth=1.2 if off == 0 else 0.6,
+            linestyle="-" if off == 0 else ":",
+        )
         for name, color in (("osm", "orange"), ("early", "yellow"), ("recent", "cyan")):
             d = pos[off].get(name)
             if d is not None:
                 p = line.interpolate(d)
-                ax.plot(p.x, p.y, "o", color=color, markersize=5, markeredgecolor="black")
+                ax.plot(
+                    p.x, p.y, "o", color=color, markersize=5, markeredgecolor="black"
+                )
     c = lines[0.0].interpolate(pos[0.0]["recent"] or 0)
     ax.set_xlim(c.x - 4500, c.x + 4500)
     ax.set_ylim(c.y - 4000, c.y + 4000)
@@ -210,14 +229,42 @@ def compare_png(cfg, scene, early, recent, osm, diffs, pos, path):
         plt.Line2D([], [], color="orange", lw=1.5, label="OSM natural=glacier"),
         plt.Line2D([], [], color="yellow", lw=1.2, ls="--", label="early ice"),
         plt.Line2D([], [], color="cyan", lw=1.2, label="recent ice"),
-        plt.Line2D([], [], color="white", lw=1.2, label="flowlines (front markers as dots)"),
-        plt.Rectangle((0, 0), 1, 1, color="red", alpha=0.45, label="suggested: retreat"),
-        plt.Rectangle((0, 0), 1, 1, color="peru", alpha=0.45, label="in OSM, no ice on either date"),
-        plt.Rectangle((0, 0), 1, 1, color="dodgerblue", alpha=0.45, label="suggested: advance"),
-        plt.Rectangle((0, 0), 1, 1, color="mediumorchid", alpha=0.45, label="suggested: unmapped in OSM"),
+        plt.Line2D(
+            [], [], color="white", lw=1.2, label="flowlines (front markers as dots)"
+        ),
+        plt.Rectangle(
+            (0, 0), 1, 1, color="red", alpha=0.45, label="suggested: retreat"
+        ),
+        plt.Rectangle(
+            (0, 0),
+            1,
+            1,
+            color="peru",
+            alpha=0.45,
+            label="in OSM, no ice on either date",
+        ),
+        plt.Rectangle(
+            (0, 0), 1, 1, color="dodgerblue", alpha=0.45, label="suggested: advance"
+        ),
+        plt.Rectangle(
+            (0, 0),
+            1,
+            1,
+            color="mediumorchid",
+            alpha=0.45,
+            label="suggested: unmapped in OSM",
+        ),
     ]
-    ax.legend(handles=handles, loc="lower left", fontsize=9, facecolor="#333", labelcolor="white")
-    ax.set_title(f"{cfg['glacier_name']}: OSM vs classified ice at the front (background {scene['item'].datetime:%Y-%m-%d})")
+    ax.legend(
+        handles=handles,
+        loc="lower left",
+        fontsize=9,
+        facecolor="#333",
+        labelcolor="white",
+    )
+    ax.set_title(
+        f"{cfg['glacier_name']}: OSM vs classified ice at the front (background {scene['item'].datetime:%Y-%m-%d})"
+    )
     fig.tight_layout()
     fig.savefig(path, dpi=110)
     plt.close(fig)
@@ -239,7 +286,9 @@ def run(cfg: Config) -> dict:
     nodata = nodata_geom(cfg, recent["image_date"])
 
     water = class_geom(cfg, recent["image_date"], WATER)
-    diffs = differences(cfg, recent.geometry, nodata, osm, zone, early=early.geometry, water=water)
+    diffs = differences(
+        cfg, recent.geometry, nodata, osm, zone, early=early.geometry, water=water
+    )
     diffs["image_id"] = recent["image_id"]
     diffs["image_date"] = recent["image_date"]
     diffs["method"] = cfg["classify"]["method_label"]
@@ -250,19 +299,25 @@ def run(cfg: Config) -> dict:
         cfg, {"early": early.geometry, "recent": recent.geometry, "osm": osm_union}
     )
     if pos[0.0]["recent"] is None or pos[0.0]["early"] is None:
-        raise SystemExit("Centerline does not cross classified ice: check front.centerline.")
+        raise SystemExit(
+            "Centerline does not cross classified ice: check front.centerline."
+        )
 
     by_type = diffs.groupby("change_type")["area_m2"].agg(["count", "sum"])
     stats = {
         "early": {"image_id": early["image_id"], "image_date": early["image_date"]},
         "recent": {"image_id": recent["image_id"], "image_date": recent["image_date"]},
-        "osm_features_in_zone": osm[["osm_id", "osm_last_edit", "name"]].to_dict("records"),
+        "osm_features_in_zone": osm[["osm_id", "osm_last_edit", "name"]].to_dict(
+            "records"
+        ),
         "osm_area_in_zone_km2": round(osm_union.intersection(zone).area / 1e6, 2),
         "recent_ice_area_km2": round(recent.geometry.area / 1e6, 2),
         "suggested_changes": {
             ct: {
                 "count": int(by_type.loc[ct, "count"]) if ct in by_type.index else 0,
-                "area_km2": round(float(by_type.loc[ct, "sum"]) / 1e6, 3) if ct in by_type.index else 0.0,
+                "area_km2": round(float(by_type.loc[ct, "sum"]) / 1e6, 3)
+                if ct in by_type.index
+                else 0.0,
             }
             for ct in ("retreat", "no_ice_both_dates", "advance", "unmapped")
         },
@@ -270,9 +325,20 @@ def run(cfg: Config) -> dict:
         "front_retreat_osm_to_recent": _retreat(pos, "osm", "recent"),
     }
     write_json(cfg.data_dir / "compare_stats.json", stats)
-    compare_png(cfg, scenes["recent"], early.geometry, recent.geometry, osm, diffs, pos,
-                cfg.out_dir / "compare_front.png")
-    f1, f2 = stats["front_retreat_early_to_recent"], stats["front_retreat_osm_to_recent"]
+    compare_png(
+        cfg,
+        scenes["recent"],
+        early.geometry,
+        recent.geometry,
+        osm,
+        diffs,
+        pos,
+        cfg.out_dir / "compare_front.png",
+    )
+    f1, f2 = (
+        stats["front_retreat_early_to_recent"],
+        stats["front_retreat_osm_to_recent"],
+    )
     print(
         f"[compare] {len(diffs)} suggested changes; front retreat "
         f"{early['image_date']} -> {recent['image_date']}: {f1['mean_m']} m (mean), "

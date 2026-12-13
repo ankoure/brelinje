@@ -39,7 +39,9 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="stage", required=True)
     for name in ["run", *STAGES]:
         p = sub.add_parser(name, help=HELP[name])
-        p.add_argument("config", help="path to a config YAML, e.g. config/nordenskiold.yaml")
+        p.add_argument(
+            "config", help="path to a config YAML, e.g. config/nordenskiold.yaml"
+        )
     args = parser.parse_args(argv)
 
     cfg = load_config(args.config)
