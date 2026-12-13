@@ -11,6 +11,10 @@ reads OSM once (from a Geofabrik extract or through Overpass) and writes files. 
 output like this at scale should discuss it with the Norwegian OSM community
 first, and follow OSM's import and automated-edit guidelines.
 
+The web map for the current results is published at
+<https://ankoure.github.io/brelinje/>. A GitHub Actions workflow deploys the
+committed `out/map/` whenever it changes on `main`.
+
 ## Run it
 
 Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
