@@ -232,6 +232,7 @@ def export_map(cfg: Config, changes: gpd.GeoDataFrame, summary: dict) -> None:
         "changes": _fc(changes),
         "flowlines": _fc(lines),
         "summary": summary,
+        "links": cfg.get("map_links", []),
     }
     template = (cfg.root / "brelinje" / "map_template.html").read_text(encoding="utf-8")
     html = (

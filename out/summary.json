@@ -1,6 +1,6 @@
 {
   "glacier": "Nordenskiöldbreen",
-  "generated": "2026-12-13T00:54:58+00:00",
+  "generated": "2026-12-13T01:20:46+00:00",
   "method": "ndsi>0.4, ndwi mask",
   "note": "brelinje only suggests changes for human review. It never edits OpenStreetMap.",
   "scenes": {

@@ -45,6 +45,10 @@ p { margin: 0; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 td { padding: 4px 0; border-bottom: 1px solid var(--panel-line); vertical-align: top; }
 td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { color: var(--text); text-decoration: none; border: 1px solid var(--panel-line); border-radius: 6px; padding: 6px 10px; }
+.links a:hover { background: #1f2d35; }
+.links a:focus-visible { outline: 2px solid var(--recent); outline-offset: 2px; }
 .small { font-size: 12px; color: var(--muted); }
 .small a { color: var(--muted); }
 .maplibregl-popup-content { background: var(--panel); color: var(--text); font: 13px/1.4 var(--font); border: 1px solid var(--panel-line); }
@@ -65,6 +69,10 @@ td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
     <div>
       <h1 id="title"></h1>
       <p class="sub">Glacier outline from Sentinel-2 compared with OpenStreetMap</p>
+    </div>
+    <div id="links-block" hidden>
+      <h2>Other glaciers</h2>
+      <div class="links" id="links"></div>
     </div>
     <p class="notice">These are suggestions for a person to review. brelinje never edits OpenStreetMap.</p>
     <div>
@@ -130,6 +138,11 @@ $("credits").innerHTML =
   `Method: ${esc(S.method)}. Front positions are the mean of ${Object.keys(f.per_flowline).length} flowlines.`;
 
 const LABELS = { retreat: "Suggested retreat", advance: "Suggested advance", unmapped: "Ice not mapped in OSM", no_ice_both_dates: "In OSM, no ice on either date" };
+if ((D.links || []).length) {
+  $("links").innerHTML = D.links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)} map →</a>`).join("");
+  $("links-block").hidden = false;
+}
+
 const map = new maplibregl.Map({
   container: "map",
   style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1114" } }] },

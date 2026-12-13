@@ -126,3 +126,10 @@ front:
   # 250 m spacing (further north the lines run along the land margin).
   offsets_m: [-250, 0, 250, 500, 750, 1000]
   gap_tolerance_m: 60         # bridge gaps this short (crevasses, moraine bands)
+
+# Links shown in the web map's side panel. The paths are relative to where
+# the map is published on GitHub Pages; they do not resolve when the file is
+# opened straight from out/.
+map_links:
+  - label: "Nordenskiöldbreen"
+    href: "../"

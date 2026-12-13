@@ -125,3 +125,10 @@ front:
   # These 13 lines span the calving front at 250 m spacing.
   offsets_m: [-1250, -1000, -750, -500, -250, 0, 250, 500, 750, 1000, 1250, 1500, 1750]
   gap_tolerance_m: 60         # bridge gaps this short (crevasses, moraine bands)
+
+# Links shown in the web map's side panel. The paths are relative to where
+# the map is published on GitHub Pages; they do not resolve when the file is
+# opened straight from out/.
+map_links:
+  - label: "Kronebreen"
+    href: "kronebreen/"
