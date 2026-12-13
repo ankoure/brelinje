@@ -1,5 +1,7 @@
-# Publishes the committed web map (out/map/) to GitHub Pages.
-# It does not rerun the pipeline: the map is whatever was last committed.
+# Publishes the committed web maps to GitHub Pages:
+#   out/map/         -> site root (Nordenskiöldbreen)
+#   out/<name>/map/  -> /<name>/  (e.g. /kronebreen/)
+# It does not rerun the pipeline: the maps are whatever was last committed.
 name: Deploy web map to GitHub Pages
 
 on:
@@ -7,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "out/map/**"
+      - "out/*/map/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -28,8 +31,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r out/map/. _site/
+          for d in out/*/map; do
+            [ -d "$d" ] || continue
+            name=$(basename "$(dirname "$d")")
+            mkdir -p "_site/$name"
+            cp -r "$d/." "_site/$name/"
+          done
+          find _site -type f
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: out/map
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v5

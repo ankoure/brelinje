@@ -11,9 +11,10 @@ reads OSM once (from a Geofabrik extract or through Overpass) and writes files. 
 output like this at scale should discuss it with the Norwegian OSM community
 first, and follow OSM's import and automated-edit guidelines.
 
-The web map for the current results is published at
-<https://ankoure.github.io/brelinje/>. A GitHub Actions workflow deploys the
-committed `out/map/` whenever it changes on `main`.
+The web maps for the current results are published at
+<https://ankoure.github.io/brelinje/> (Nordenskiöldbreen) and
+<https://ankoure.github.io/brelinje/kronebreen/> (Kronebreen). A GitHub
+Actions workflow deploys the committed maps whenever they change on `main`.
 
 ## Run it
 
